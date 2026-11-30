@@ -15,7 +15,7 @@
 - **Canal Público de Órdenes:** Publicación interactiva de ofertas de compra/venta con botones en línea.
 - **Monitor On-Chain en Tiempo Real:** Rastreo continuo de confirmaciones en Mempool (configurables con `REQUIRED_CONFIRMATIONS`) para liberar estados automáticamente.
 - **Sistema de Disputas con Verificación:** Mediación mediante administradores asignados y códigos de verificación efímeros anti-impersonación.
-- **Soporte Multidivisa y Margen Flexible:** Consulta de precios en tiempo real (vía Yadio API) con márgenes configurables.
+- **Soporte Multidivisa y Margen Flexible:** Consulta de precios en tiempo real (vía Yadio API) con márgenes configurables. En el asistente puedes elegir un margen rápido o escribir uno personalizado por orden, entre -15% y 15% y con hasta 2 decimales.
 
 ---
 

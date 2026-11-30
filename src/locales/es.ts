@@ -82,8 +82,11 @@ export default {
   promptSelectSettlementMethod: "Selecciona la red que deseas usar",
   promptFiat: "¿Qué moneda FIAT deseas usar? (Ej: USD, EUR, VES)",
   promptAmount: "Indica el monto o rango (Ej: 500-1000 o 100)",
-  promptMargin: "Selecciona el margen en los botones de abajo 👇",
-  promptPaymentMethod: "Escribe el método de pago (Ej: Zelle, Transferencia)",
+  promptMargin:
+    "Selecciona el margen con los botones o escribe uno personalizado (de -15% a 15%, hasta 2 decimales) 👇",
+  invalidMargin:
+    "⚠️ Margen inválido. Envía un número entre -15 y 15, con hasta 2 decimales.",
+  promptPaymentMethod: "Escribe el método de pago",
   invalidAmountAfterMargin: ({
     margin,
     satsAmount,

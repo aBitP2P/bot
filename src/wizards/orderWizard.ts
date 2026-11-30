@@ -17,6 +17,7 @@ import { safeDeleteMsg, safeRemoveMarkup } from "../utils/telegram.js";
 import { resetSession } from "../utils/session.js";
 import { publishOrderToChannel as publishOrderToChannelService } from "../services/orderPublisher.js";
 import { formatFiatAmount } from "../utils/format.js";
+import { isValidMarginPercent, parseCustomMargin } from "../utils/margin.js";
 import { Markup } from "telegraf";
 import { SettlementMethodType, getSettlementMethodLabel } from "../shared/constants.js";
 
@@ -68,6 +69,95 @@ function getWizardPreviewText(
     methodText,
     promptText,
   );
+}
+
+async function refreshWizardPreview(
+  ctx: BotContext,
+  lang: Language,
+  step: WizardStep,
+  customPrompt?: string,
+  markup?: any,
+) {
+  const chatId = ctx.chat?.id;
+  const previewId = ctx.session.previewMessageId;
+  if (!chatId || !previewId) return;
+
+  try {
+    let d = { parse_mode: "Markdown" } as any;
+    if (markup) d = { ...d, ...markup };
+    await ctx.telegram.editMessageText(
+      chatId,
+      previewId,
+      undefined,
+      getWizardPreviewText(ctx.session.draft, step, lang, customPrompt),
+      d,
+    );
+  } catch (e) {}
+}
+
+/** Valida el margen elegido y avanza al siguiente paso del asistente. */
+async function applyMargin(ctx: BotContext, margin: number, lang: Language) {
+  const { amount, fiat } = ctx.session.draft;
+  if (!amount || !fiat) return;
+
+  try {
+    const [minAmount, maxAmount] = amount.split("-");
+    const min = parseFloat(minAmount!);
+    const max = maxAmount ? parseFloat(maxAmount) : min;
+    const { satsAmount, appliedRate } = await getRateInfoFor(min, fiat, margin);
+
+    const minSats = getMinSats(ctx.session.draft.settlementMethod);
+    if (satsAmount < minSats) {
+      const minFiatRequired = (minSats / 100_000_000) * appliedRate;
+      await safeRemoveMarkup(ctx);
+      await ctx.reply(
+        ctx.dict.invalidAmountAfterMargin({
+          margin,
+          minFiatRequired: formatFiatAmount(minFiatRequired),
+          satsAmount,
+          minSats,
+          fiatCode: fiat,
+        }),
+        { parse_mode: "Markdown" },
+      );
+
+      ctx.session.step = "IDLE";
+      ctx.session.draft = {};
+      return;
+    }
+
+    if (
+      ctx.session.draft.settlementMethod === SettlementMethodType.Lightning &&
+      Number.isFinite(LIGHTNING_MAX_SATS)
+    ) {
+      const maxSatsAmount = Math.floor((max / appliedRate) * 100_000_000);
+      if (maxSatsAmount > LIGHTNING_MAX_SATS) {
+        const maxFiatRequired = getMaxLightningFiatAmount(appliedRate);
+        await safeRemoveMarkup(ctx);
+        await ctx.reply(
+          ctx.dict.lightningAmountAboveMaximumAfterMargin({
+            margin,
+            maxFiatRequired: formatFiatAmount(maxFiatRequired),
+            maxSats: LIGHTNING_MAX_SATS,
+            fiatCode: fiat,
+          }),
+          { parse_mode: "Markdown" },
+        );
+
+        ctx.session.step = "IDLE";
+        ctx.session.draft = {};
+        return;
+      }
+    }
+
+    ctx.session.draft.margin = margin;
+    ctx.session.step = "WAITING_PAYMENT_METHOD";
+
+    await refreshWizardPreview(ctx, lang, "WAITING_PAYMENT_METHOD");
+  } catch (error) {
+    console.error("Error validando el margen:", error);
+    await ctx.reply(ctx.dict.couldNotApplyMargin);
+  }
 }
 
 export async function startOrderWizard(ctx: CommandContext, type: OrderType) {
@@ -277,6 +367,21 @@ export async function handleWizardInput(ctx: BotContext): Promise<boolean> {
       );
       return true;
 
+    case "WAITING_MARGIN": {
+      const margin = parseCustomMargin(text);
+      if (margin === null) {
+        await updatePreview(
+          "WAITING_MARGIN",
+          buildMarginKeyboard(ctx.dict.marketPrice),
+          ctx.dict.invalidMargin,
+        );
+        return true;
+      }
+
+      await applyMargin(ctx, margin, lang);
+      return true;
+    }
+
     case "WAITING_PAYMENT_METHOD":
       if (!text || text.trim().length === 0) return true;
 
@@ -346,74 +451,13 @@ export async function handleWizardAction(ctx: BotContext) {
 
   if (!callbackQuery?.data?.startsWith("margin_")) return;
 
-  const margin = parseInt(callbackQuery.data.replace("margin_", ""), 10);
-
-  const { amount, fiat } = ctx.session.draft;
+  const margin = Number(callbackQuery.data.replace("margin_", ""));
 
   await ctx.answerCbQuery();
 
-  try {
-    const [minAmount, maxAmount] = amount!.split("-");
-    const min = parseFloat(minAmount!);
-    const max = maxAmount ? parseFloat(maxAmount) : min;
-    const { satsAmount, appliedRate } = await getRateInfoFor(
-      min,
-      fiat!,
-      margin,
-    );
+  if (!isValidMarginPercent(margin)) return;
 
-    const minSats = getMinSats(ctx.session.draft.settlementMethod);
-    if (satsAmount < minSats) {
-      const minFiatRequired = (minSats / 100_000_000) * appliedRate;
-      await safeRemoveMarkup(ctx);
-      await ctx.reply(
-        ctx.dict.invalidAmountAfterMargin({
-          margin,
-          minFiatRequired: formatFiatAmount(minFiatRequired),
-          satsAmount,
-          minSats,
-          fiatCode: fiat!,
-        }),
-        { parse_mode: "Markdown" },
-      );
-
-      ctx.session.step = "IDLE";
-      ctx.session.draft = {};
-      return;
-    }
-
-    if (
-      ctx.session.draft.settlementMethod === SettlementMethodType.Lightning &&
-      Number.isFinite(LIGHTNING_MAX_SATS)
-    ) {
-      const maxSatsAmount = Math.floor((max / appliedRate) * 100_000_000);
-      if (maxSatsAmount > LIGHTNING_MAX_SATS) {
-        const maxFiatRequired = getMaxLightningFiatAmount(appliedRate);
-        await safeRemoveMarkup(ctx);
-        await ctx.reply(
-          ctx.dict.lightningAmountAboveMaximumAfterMargin({
-            margin,
-            maxFiatRequired: formatFiatAmount(maxFiatRequired),
-            maxSats: LIGHTNING_MAX_SATS,
-            fiatCode: fiat!,
-          }),
-          { parse_mode: "Markdown" },
-        );
-
-        ctx.session.step = "IDLE";
-        ctx.session.draft = {};
-        return;
-      }
-    }
-
-    ctx.session.draft.margin = margin;
-    ctx.session.step = "WAITING_PAYMENT_METHOD";
-
-    await updatePreview();
-  } catch (error) {
-    console.error("Error validando el margen:", error);
-    await ctx.reply(ctx.dict.couldNotApplyMargin);
-  }
+  await applyMargin(ctx, margin, lang);
 }
 
 async function publishOrderToChannel(ctx: BotContext, lang: Language) {

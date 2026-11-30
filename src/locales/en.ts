@@ -81,9 +81,12 @@ export default {
   // ─────────────────────────── Market & Order Creation ───────────────────────────
   promptFiat: "What FIAT currency do you want to use? (Ex: USD, EUR, VES)",
   promptAmount: "Indicate the amount or range (Ex: 50-1000 or 100)",
-  promptMargin: "Select the margin using the buttons below 👇",
+  promptMargin:
+    "Select the margin using the buttons or type a custom one (-15% to 15%, up to 2 decimals) 👇",
+  invalidMargin:
+    "⚠️ Invalid margin. Send a number between -15 and 15, with up to 2 decimals.",
   promptSelectSettlementMethod: "Select the network you want to use",
-  promptPaymentMethod: "Type the payment method (Ex: Zelle, Bank Transfer)",
+  promptPaymentMethod: "Type the payment method",
   invalidAmountAfterMargin: ({
     margin,
     satsAmount,

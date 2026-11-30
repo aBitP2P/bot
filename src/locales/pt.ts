@@ -83,9 +83,12 @@ export default {
   // ─────────────────────────── Mercado e Criação de Ordens ───────────────────────────
   promptFiat: "Qual moeda FIAT você deseja usar? (Ex.: USD, EUR, BRL)",
   promptAmount: "Informe o valor ou intervalo (ex.: 500-1000 ou 100)",
-  promptMargin: "Selecione a margem nos botões abaixo 👇",
+  promptMargin:
+    "Selecione a margem nos botões ou digite uma personalizada (-15% a 15%, até 2 casas decimais) 👇",
+  invalidMargin:
+    "⚠️ Margem inválida. Envie um número entre -15 e 15, com até 2 casas decimais.",
   promptSelectSettlementMethod: "Selecione a rede que deseja usar",
-  promptPaymentMethod: "Digite o método de pagamento (ex.: Pix, transferência)",
+  promptPaymentMethod: "Digite o método de pagamento",
   invalidAmountAfterMargin: ({
     margin,
     satsAmount,

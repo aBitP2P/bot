@@ -554,6 +554,10 @@ export default {
     `✅ *Cancelación confirmada.*\n\nLa orden \`${orderId}\` ha sido cancelada de mutuo acuerdo. Puedes reclamar el reembolso de tus fondos ejecutando:\n\n\`/claim ${orderId}\``,
   cancelRequestSuccess: `✅ Has solicitado la cancelación. Esperando a que tu contraparte la apruebe con /cancel.`,
   orderCancelled: "🚫 La orden ha sido cancelada.",
+  holdInvoiceExpiredCancelled: (orderId: string) =>
+    `🚫 *Orden cancelada: hold invoice expirado*\n\n` +
+    `La orden \`${orderId}\` tenía fondos retenidos en Lightning, pero la factura dejó de estar activa y la orden fue cancelada automáticamente.\n\n` +
+    `⚠️ Si ya pagaste el fiat, contacta a un administrador con el ID de la orden. No continúes la operación por fuera del bot.`,
 
   // ─────────────────────────── Disputes ───────────────────────────
   disputeNotAllowed: `❌ No puedes abrir una disputa en el estado actual de la orden. Las disputas solo aplican a órdenes con fondos activos en el escrow.`,

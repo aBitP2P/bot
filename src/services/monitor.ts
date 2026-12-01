@@ -18,7 +18,7 @@ import { OrderStatus } from "../shared/constants.js";
 import { getSellerDepositSats } from "../config/fees.js";
 import { removeOrderFromChannel } from "../services/orderPublisher.js";
 import { watchHoldInvoice } from "../core/lightning/listeners.js";
-import { SettlementMethodType, TERMINAL_STATUSES } from "../shared/constants.js";
+import { SettlementMethodType } from "../shared/constants.js";
 import { cancelHoldInvoiceForOrder } from "../core/lightning/settlement.js";
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
@@ -26,6 +26,21 @@ const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const POLL_INTERVAL_MS = 60_000;
 const notifiedPartial = new Set<string>();
+
+/**
+ * Estados en los que todavía puede existir un hold invoice con sats retenidos.
+ * Si el proceso se reinicia, hay que volver a suscribirse en todos ellos: en
+ * `FIAT_SENT`/`CANCEL_REQUESTED` una cancelación silenciosa del HTLC dejaría al
+ * comprador sin fiat y sin poder abrir disputa.
+ */
+const HOLD_INVOICE_WATCH_STATUSES: string[] = [
+  OrderStatus.WaitingEscrow,
+  OrderStatus.Active,
+  OrderStatus.CancelRequested,
+  OrderStatus.FiatSent,
+  OrderStatus.Releasable,
+  OrderStatus.Dispute,
+];
 
 type Bot = Telegraf<BotContext>;
 
@@ -65,7 +80,7 @@ export async function resumeHoldInvoiceWatches(bot: Bot) {
     .from(orders)
     .where(
       and(
-        inArray(orders.status, [OrderStatus.WaitingEscrow, OrderStatus.Active]),
+        inArray(orders.status, HOLD_INVOICE_WATCH_STATUSES),
         eq(orders.settlementMethod, SettlementMethodType.Lightning),
       ),
     );
@@ -98,21 +113,115 @@ export function watchOrderHoldInvoice(
       await notifyConfirmedEscrowFunding({ bot, buyer, seller, order: o });
     },
     async (o) => {
-      const nonTerminalStatuses = Object.values(OrderStatus).filter(
-        (status) => !TERMINAL_STATUSES.includes(status as any),
-      );
-      const didCancel = await tryTransitionOrderStatus(
+      const before = await getOrder(o.id);
+      if (!before) return;
+
+      // Si la orden aún esperaba el depósito, no hay nada que revisar: se
+      // cancela como siempre y se avisa a las partes.
+      const didCancelFromEscrow = await tryTransitionOrderStatus(
         o.id,
-        nonTerminalStatuses,
+        [OrderStatus.WaitingEscrow],
         OrderStatus.Cancelled,
       );
-      if (!didCancel) return;
 
-      const { buyerId, sellerId } = getParties(o);
-      await notifyUser(bot, buyerId!, (d) => d.orderCancelled);
-      await notifyUser(bot, sellerId!, (d) => d.orderCancelled);
+      if (didCancelFromEscrow) {
+        const { buyerId, sellerId } = getParties(before);
+        await notifyUser(bot, buyerId!, (d) => d.orderCancelled);
+        await notifyUser(bot, sellerId!, (d) => d.orderCancelled);
+        return;
+      }
+
+      // A partir de ACTIVE el vendedor ya bloqueó sats. El hold expiró, así que
+      // los sats ya volvieron al vendedor y el admin no puede recuperarlos con
+      // el bot; aun así se cancela la orden y se avisa al grupo admin para que
+      // medie si el comprador ya pagó el fiat.
+      const didCancelActive = await tryTransitionOrderStatus(
+        o.id,
+        [
+          OrderStatus.Active,
+          OrderStatus.CancelRequested,
+          OrderStatus.FiatSent,
+          OrderStatus.Releasable,
+        ],
+        OrderStatus.Cancelled,
+        { cancelRequestedBy: null },
+      );
+
+      const fresh = await getOrder(o.id);
+      if (!fresh) return;
+
+      if (didCancelActive) {
+        const { buyerId, sellerId } = getParties(fresh);
+        await notifyUser(bot, buyerId!, (d) =>
+          d.holdInvoiceExpiredCancelled(o.id),
+        );
+        await notifyUser(bot, sellerId!, (d) =>
+          d.holdInvoiceExpiredCancelled(o.id),
+        );
+        await alertAdminHoldInvoiceExpired(bot, fresh, before.status);
+        return;
+      }
+
+      // Si ya estaba en disputa, el admin necesita saber que el hold expiró
+      // aunque el estado no cambie.
+      if (fresh.status === OrderStatus.Dispute) {
+        await alertAdminHoldInvoiceExpired(bot, fresh, before.status);
+      }
     },
   );
+}
+
+/**
+ * Avisa al grupo de administradores cuando un hold invoice deja de estar
+ * activo en un estado donde ya había sats retenidos. No intenta recuperar los
+ * fondos: si el HTLC expiró, LND ya los devolvió al vendedor. El objetivo es
+ * que el admin sepa quiénes son las partes y pueda mediar si el comprador ya
+ * pagó el fiat.
+ */
+async function alertAdminHoldInvoiceExpired(
+  bot: { telegram: Bot["telegram"] },
+  order: OrderRecord,
+  previousStatus: string,
+) {
+  const adminGroupId = process.env.ADMIN_GROUP_ID;
+  if (!adminGroupId) {
+    console.error(
+      `ADMIN_GROUP_ID no configurado: hold invoice cancelado en la orden ${order.id}`,
+    );
+    return;
+  }
+
+  const { buyerId, sellerId } = getParties(order);
+  const [buyer, seller] = await Promise.all([
+    buyerId ? getUser(buyerId) : Promise.resolve(undefined),
+    sellerId ? getUser(sellerId) : Promise.resolve(undefined),
+  ]);
+  const buyerLabel = buyer
+    ? `@${escapeMarkdown(buyer.username)} (ID: \`${buyer.telegramId}\`)`
+    : `ID: \`${buyerId ?? "?"}\``;
+  const sellerLabel = seller
+    ? `@${escapeMarkdown(seller.username)} (ID: \`${seller.telegramId}\`)`
+    : `ID: \`${sellerId ?? "?"}\``;
+
+  const text =
+    `🚨 *HOLD INVOICE EXPIRADO O CANCELADO*\n\n` +
+    `Orden: \`${order.id}\`\n` +
+    `Estado detectado: \`${previousStatus}\`\n` +
+    `Estado actual: \`${order.status}\`\n` +
+    `Comprador: ${buyerLabel}\n` +
+    `Vendedor: ${sellerLabel}\n` +
+    `Monto: \`${order.amountSats}\` sats\n` +
+    `Hold: \`${order.holdInvoiceHash ?? "?"}\`\n\n` +
+    `⚠️ Los sats retenidos ya volvieron al vendedor. Si el comprador pagó el fiat, gestionadlo manualmente con ambas partes.`;
+
+  await bot.telegram
+    .sendMessage(adminGroupId, text, { parse_mode: "Markdown" })
+    .catch((err) => {
+      console.error(
+        "No se pudo alertar al grupo admin sobre el hold invoice:",
+        err,
+      );
+    });
 }
 
 export function startEscrowMonitor(bot: Bot) {

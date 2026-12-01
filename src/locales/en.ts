@@ -547,6 +547,10 @@ export default {
     `✅ *Cancellation confirmed.*\n\nOrder \`${orderId}\` has been cancelled by mutual agreement. You can claim the refund of your funds by running:\n\n\`/claim ${orderId}\``,
   cancelRequestSuccess: `✅ You have requested the cancellation. Waiting for your counterparty to approve it with /cancel.`,
   orderCancelled: "🚫 The order has been cancelled or declined.",
+  holdInvoiceExpiredCancelled: (orderId: string) =>
+    `🚫 *Order cancelled: hold invoice expired*\n\n` +
+    `Order \`${orderId}\` had funds held on Lightning, but the invoice is no longer active and the order was cancelled automatically.\n\n` +
+    `⚠️ If you already paid the fiat, contact an administrator with the order ID. Do not continue the trade outside the bot.`,
 
   // ─────────────────────────── Disputes & Moderation ───────────────────────────
   disputeNotAllowed: `❌ You cannot open a dispute in the current state of the order. Disputes only apply to orders with active funds in the escrow.`,

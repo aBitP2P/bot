@@ -8,6 +8,24 @@ import { encryptData } from "../../utils/crypto.js";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
+/**
+ * Por defecto, un hold invoice de LND hereda una expiración corta y un CLTV
+ * final pequeño. Si el vendedor tarda en liberar, el HTLC entrante expira y los
+ * sats vuelven al vendedor. Se fijan explícitamente un horizonte amplio para
+ * dar tiempo a que el comprador pague el fiat y el vendedor libere.
+ *
+ * IMPORTANTE: `cltv_delta` es el límite real del HTLC retenido. Los canales
+ * entrantes deben soportar ese delta; si no, el pago puede fallar al enrutarse.
+ * Ambos valores son configurables para poder ajustarlos a la política del nodo.
+ */
+const DEFAULT_HOLD_INVOICE_EXPIRY_HOURS = 47;
+const DEFAULT_HOLD_INVOICE_CLTV_DELTA = 282; // ~47h con bloques de 10 min
+
+function readPositiveIntEnv(name: string, fallback: number): number {
+  const value = Number(process.env[name]);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
+}
+
 export const createHodlInvoiceForOrder = async (
   orderQ: string | OrderRecord,
 ) => {
@@ -21,10 +39,21 @@ export const createHodlInvoiceForOrder = async (
   const preimage = randomBytes(32);
   const id = createHash("sha256").update(preimage).digest("hex");
 
+  const expiryHours = readPositiveIntEnv(
+    "HOLD_INVOICE_EXPIRY_HOURS",
+    DEFAULT_HOLD_INVOICE_EXPIRY_HOURS,
+  );
+  const cltvDelta = readPositiveIntEnv(
+    "HOLD_INVOICE_CLTV_DELTA",
+    DEFAULT_HOLD_INVOICE_CLTV_DELTA,
+  );
+
   const invoice = await createHodlInvoice({
     id,
     tokens: sats,
     description: `Funds held in escrow for order #${order.id}. Not transferred until payment is confirmed. Refunded if the order is canceled.`,
+    expires_at: new Date(Date.now() + expiryHours * 60 * 60 * 1000).toISOString(),
+    cltv_delta: cltvDelta,
     lnd: lnd,
   });
 

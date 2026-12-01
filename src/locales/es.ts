@@ -343,6 +343,8 @@ export default {
   partialDepositCancelled:
     "❌ Has cancelado la orden con un depósito parcial. Usa /claim para solicitar el reembolso de los fondos enviados.",
   orderCancelledSellerFunding: `❌ *Orden cancelada*\n\nEl vendedor no completó el depósito correctamente dentro del límite de envíos permitidos. La orden ha sido cancelada automáticamente y los fondos le serán reembolsados a su dueño.`,
+  escrowTooManyUtxos: (utxoCount: number, orderId: string) =>
+    `❌ *Fondeo inválido*\n\nSe detectaron ${utxoCount} depósitos, pero el máximo permitido es de 2. La orden no continuará; una vez confirmados los fondos podrás reclamar el reembolso con \`/claim ${orderId}\`.`,
   orderCancelledTransactionDisappeared:
     "❌ *Orden cancelada*\n\nLa transacción ha desaparecido de la red (RBF o eliminada de la mempool).",
   orderCancelledSellerDepositReverted:

@@ -83,6 +83,7 @@ export async function handleOrderCancelFromCommand(
           const expectedSats = getSellerDepositSats(order.amountSats);
 
           if (funding.totalFundedSats < expectedSats) {
+            if (!funding.confirmed) return ctx.reply(dict.cancelUnconfirmed);
             const didCancel = await tryTransitionOrderStatus(
               orderId,
               [OrderStatus.WaitingEscrow],

@@ -343,6 +343,8 @@ export default {
   partialDepositCancelled:
     "❌ You have cancelled the order with a partial deposit. Use /claim to request a refund of the funds sent.",
   orderCancelledSellerFunding: `❌ *Order cancelled*\n\nThe seller did not complete the deposit correctly within the allowed transaction limit. The order has been automatically cancelled, and the funds will be refunded to their owner.`,
+  escrowTooManyUtxos: (utxoCount: number, orderId: string) =>
+    `❌ *Invalid funding*\n\n${utxoCount} deposits were detected, but the maximum allowed is 2. The order will not continue; once the funds are confirmed, you can claim the refund with \`/claim ${orderId}\`.`,
   orderCancelledTransactionDisappeared:
     "❌ *Order cancelled*\n\nThe transaction has disappeared from the network (RBF or removed from the mempool).",
   orderCancelledSellerDepositReverted:

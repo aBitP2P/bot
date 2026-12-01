@@ -24,8 +24,10 @@ import { cancelHoldInvoiceForOrder } from "../core/lightning/settlement.js";
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 const ONE_HOUR_MS = 60 * 60 * 1000;
-const POLL_INTERVAL_MS = 60_000;
+const POLL_INTERVAL_MS = 20_000;
+const MAX_ESCROW_UTXOS = 2;
 const notifiedPartial = new Set<string>();
+const notifiedTooManyUtxos = new Set<string>();
 
 /**
  * Estados en los que todavía puede existir un hold invoice con sats retenidos.
@@ -270,6 +272,19 @@ async function checkPendingEscrow(
   const seller = (await getUser(sellerId!))!;
   const buyer = (await getUser(buyerId!))!;
 
+  if (fundingInfo.utxoCount > MAX_ESCROW_UTXOS) {
+    await handleTooManyFundingUtxos(
+      bot,
+      order,
+      fundingInfo,
+      seller,
+      buyer,
+    );
+    return;
+  }
+
+  notifiedTooManyUtxos.delete(order.id);
+
   if (fundingInfo.totalFundedSats < expectedSats) {
     await handleUnderfunded(
       bot,
@@ -341,10 +356,45 @@ export async function notifyConfirmedEscrowFunding({
   );
 }
 
+async function handleTooManyFundingUtxos(
+  bot: Bot,
+  order: OrderRecord,
+  fundingInfo: { utxoCount: number; confirmed: boolean },
+  seller: UserRecord | undefined,
+  buyer: UserRecord | undefined,
+) {
+  if (!fundingInfo.confirmed) {
+    if (!notifiedTooManyUtxos.has(order.id)) {
+      notifiedTooManyUtxos.add(order.id);
+      await notifyUser(bot, seller, (d) =>
+        d.escrowTooManyUtxos(fundingInfo.utxoCount, order.id),
+      );
+    }
+    return;
+  }
+
+  const didTransition = await tryTransitionOrderStatus(
+    order.id,
+    [OrderStatus.WaitingEscrow, OrderStatus.Unconfirmed],
+    OrderStatus.Refundable,
+  );
+  if (!didTransition) return;
+
+  notifiedTooManyUtxos.delete(order.id);
+  await notifyUser(bot, seller, (d) =>
+    d.escrowTooManyUtxos(fundingInfo.utxoCount, order.id),
+  );
+  await notifyUser(bot, buyer, (d) => d.orderCancelledSellerFunding);
+}
+
 async function handleUnderfunded(
   bot: Bot,
   order: OrderRecord,
-  fundingInfo: { totalFundedSats: number; utxoCount: number },
+  fundingInfo: {
+    totalFundedSats: number;
+    utxoCount: number;
+    confirmed: boolean;
+  },
   expectedSats: number,
   seller: UserRecord | undefined,
   buyer: UserRecord | undefined,
@@ -368,7 +418,7 @@ async function handleUnderfunded(
           (d) => d.orderCancelledSellerDepositReverted,
         );
       }
-    } else {
+    } else if (fundingInfo.confirmed) {
       const didTransition = await tryTransitionOrderStatus(
         order.id,
         [OrderStatus.Unconfirmed],
@@ -382,7 +432,10 @@ async function handleUnderfunded(
     return;
   }
 
-  if (fundingInfo.utxoCount >= 2) {
+  if (fundingInfo.utxoCount >= MAX_ESCROW_UTXOS) {
+    // No se reembolsa hasta que todos los depósitos estén confirmados.
+    if (!fundingInfo.confirmed) return;
+
     notifiedPartial.delete(order.id);
     const didTransition = await tryTransitionOrderStatus(
       order.id,
@@ -539,19 +592,12 @@ async function handleEscrowTimeouts(bot: Bot, updatedBefore: number) {
     if (!order.escrowAddress) continue;
     const funding = await checkEscrowFunding(order.escrowAddress);
 
-    if (funding && funding.totalFundedSats > 0) {
-      const { sellerId, buyerId } = getParties(order);
-      const didTransition = await tryTransitionOrderStatus(
-        order.id,
-        [OrderStatus.WaitingEscrow],
-        OrderStatus.Refundable,
-      );
-      if (didTransition) {
-        await notifyUser(bot, sellerId!, (d) => d.fundingExpired);
-        await notifyUser(bot, buyerId!, (d) => d.orderCancelled);
-      }
-      continue;
-    }
+    // Si no se pudo consultar la red, se reintenta en el próximo ciclo.
+    if (!funding) continue;
+
+    // Si ya hay fondos, el monitor de escrow sigue el flujo normal
+    // (fondeo incompleto, UNCONFIRMED o ACTIVE según corresponda).
+    if (funding.totalFundedSats > 0) continue;
 
     await cancelExpiredEscrow({
       bot,

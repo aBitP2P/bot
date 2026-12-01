@@ -19,6 +19,7 @@ import { validateLightningPayout } from "../core/lightning/invoices.js";
 import { getBuyerNetSats } from "../config/fees.js";
 import { claimPasswordStep, setPassStep, claimRefundAddressStep } from "../steps/index.js";
 import { OrderStatus, SettlementMethodType } from "../shared/constants.js";
+import { getParties } from "../utils/order.js";
 
 export function registerTextHandler(bot: Telegraf<BotContext>) {
   bot.on(message("text"), async (ctx, next) => {
@@ -92,7 +93,7 @@ export function registerTextHandler(bot: Telegraf<BotContext>) {
         !order ||
         (order.status !== OrderStatus.WaitingTakerConfirmation &&
           order.status !== OrderStatus.WaitingMakerConfirmation &&
-          order.status !== OrderStatus.Releasable)
+          order.status !== OrderStatus.Releasable) || getParties(order).buyerId !== ctx.from.id
       ) {
         ctx.session.awaitingAddressForOrder = undefined;
         return next();

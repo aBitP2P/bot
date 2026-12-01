@@ -6,7 +6,13 @@ import {
   payViaPaymentRequest,
   settleHodlInvoice,
 } from "lightning";
-import { getOrder, tryTransitionOrderStatus } from "../../db/orders.js";
+import {
+  getOrder,
+  markHoldInvoiceSettled,
+  releaseLightningPayoutAttempt,
+  reserveLightningPayout,
+  tryTransitionOrderStatus,
+} from "../../db/orders.js";
 import { getBuyerNetSats } from "../../config/fees.js";
 import { OrderStatus, SettlementMethodType } from "../../shared/constants.js";
 import type { Dictionary, OrderRecord } from "../../types.js";
@@ -26,6 +32,7 @@ export type LightningSettlementReason =
   | "invoice-expired"
   | "settle-failed"
   | "payment-failed"
+  | "payment-pending"
   | "cancel-failed"
   | "in-progress"
   | "already-processed";
@@ -99,30 +106,54 @@ async function settleHeldInvoice(
   }
 }
 
-/**
- * Busca si un pago falló pero en realidad terminó confirmándose (p. ej. timeout
- * de red justo después de que LND lo envió). Evita pagar dos veces al reintentar.
- */
-async function findConfirmedPayment(
-  request: string,
-): Promise<PaidInvoice | null> {
+type PaymentState =
+  | ({ state: "confirmed" } & PaidInvoice)
+  | { state: "pending" }
+  | { state: "failed" }
+  | { state: "not-initiated" }
+  | { state: "unknown"; cause?: unknown };
+
+/** Solo un pago inexistente en LND es seguro de reintentar. */
+function isPaymentNotInitiated(cause: unknown): boolean {
+  if (Array.isArray(cause)) {
+    return cause[0] === 404 || cause[1] === "SentPaymentNotFound";
+  }
+  const message = (
+    cause instanceof Error ? cause.message : String(cause)
+  ).toLowerCase();
+  return (
+    message.includes("payment isn't initiated") ||
+    message.includes("sentpaymentnotfound")
+  );
+}
+
+/** Consulta el pago antes de reintentar; `pending`/`unknown` bloquean el envío. */
+async function getPaymentState(paymentHash: string): Promise<PaymentState> {
   try {
-    const decoded = await decodePaymentRequest({ lnd, request });
-    const payment = await getPayment({ lnd, id: decoded.id });
-    if (!payment.is_confirmed) return null;
-    return {
-      paymentHash: decoded.id,
-      feeSats: payment.payment?.fee ?? 0,
-    };
-  } catch {
-    return null;
+    const payment = await getPayment({ lnd, id: paymentHash });
+    if (payment.is_confirmed) {
+      return {
+        state: "confirmed",
+        paymentHash,
+        feeSats: payment.payment?.safe_fee ?? payment.payment?.fee ?? 0,
+      };
+    }
+    if (payment.is_pending) return { state: "pending" };
+    if (payment.is_failed) return { state: "failed" };
+    return { state: "unknown" };
+  } catch (cause) {
+    if (isPaymentNotInitiated(cause)) return { state: "not-initiated" };
+    return { state: "unknown", cause };
   }
 }
 
 async function payBuyer(
   order: OrderRecord,
   request: string,
-): Promise<{ ok: true } & PaidInvoice | { ok: false; reason: LightningSettlementReason; cause?: unknown }> {
+): Promise<
+  | ({ ok: true } & PaidInvoice)
+  | { ok: false; reason: LightningSettlementReason; cause?: unknown }
+> {
   const expectedSats = getBuyerNetSats(order.amountSats);
 
   try {
@@ -138,8 +169,6 @@ async function payBuyer(
       feeSats: payment.safe_fee ?? payment.fee,
     };
   } catch (cause) {
-    const recovered = await findConfirmedPayment(request);
-    if (recovered) return { ok: true, ...recovered };
     return failure("payment-failed", cause);
   }
 }
@@ -171,10 +200,31 @@ async function cancelHeldInvoice(hash: string): Promise<StepResult> {
   }
 }
 
+async function completeLightningOrder(orderId: string, paymentHash: string) {
+  const didTransition = await tryTransitionOrderStatus(
+    orderId,
+    [OrderStatus.Releasable],
+    OrderStatus.Completed,
+    { payoutTxid: paymentHash },
+  );
+
+  if (didTransition) return;
+
+  const current = await getOrder(orderId).catch(() => null);
+  const alreadyCompleted =
+    current?.status === OrderStatus.Completed ||
+    current?.status === OrderStatus.ExternallyCompleted;
+  if (!alreadyCompleted) {
+    console.error(
+      `[lightning] Pago ${paymentHash} enviado pero la orden ${orderId} no pasó a COMPLETED (status actual: ${current?.status})`,
+    );
+  }
+}
+
 /**
- * Liquida el hold invoice y paga la factura/dirección Lightning del comprador.
- * Pasa la orden de RELEASABLE a COMPLETED. No lanza por fallos de negocio:
- * devuelve un resultado discriminado para que el caller decida qué mostrar.
+ * Liquida el hold invoice, paga al comprador y pasa la orden a COMPLETED.
+ * El hash del pago se persiste antes de enviarlo para que un reintento no
+ * vuelva a pagar una factura distinta.
  */
 export async function settleOrderToBuyer(
   orderId: string,
@@ -223,36 +273,89 @@ export async function settleOrderToBuyer(
     const expectedSats = getBuyerNetSats(order.amountSats);
     if (expectedSats <= 0) return failure("missing-payout-invoice");
 
+    // Un intento anterior pendiente o confirmado tiene prioridad.
+    if (order.payoutPaymentHash) {
+      const existing = await getPaymentState(order.payoutPaymentHash);
+
+      if (existing.state === "confirmed") {
+        await markHoldInvoiceSettled(order.id);
+        await completeLightningOrder(order.id, existing.paymentHash);
+        return {
+          ok: true,
+          paymentHash: existing.paymentHash,
+          feeSats: existing.feeSats,
+        };
+      }
+
+      if (existing.state === "pending") return failure("payment-pending");
+      if (existing.state === "unknown") {
+        return failure("payment-pending", existing.cause);
+      }
+
+      // Si falló o nunca se envió, se puede liberar y reintentar.
+      const released = await releaseLightningPayoutAttempt(
+        order.id,
+        order.payoutPaymentHash,
+      );
+      if (!released) {
+        const current = await getOrder(order.id).catch(() => null);
+        if (
+          current?.status === OrderStatus.Completed ||
+          current?.status === OrderStatus.ExternallyCompleted
+        ) {
+          return failure("already-processed");
+        }
+        return failure("in-progress");
+      }
+    }
+
     const request = await resolvePayoutRequest(
       order.payoutInvoice,
       expectedSats,
     );
     if (!request) return failure("invoice-expired");
 
+    let paymentHash: string;
+    try {
+      const decoded = await decodePaymentRequest({ lnd, request });
+      paymentHash = decoded.id;
+    } catch (cause) {
+      return failure("invoice-expired", cause);
+    }
+
+    // Se liquida el hold antes de pagar para que el HTLC no expire.
     const settled = await settleHeldInvoice(hash, secret);
     if (!settled.ok) return settled;
+    await markHoldInvoiceSettled(order.id);
+
+    const reserved = await reserveLightningPayout(
+      order.id,
+      paymentHash,
+      request,
+    );
+    if (!reserved) return failure("in-progress");
 
     const paid = await payBuyer(order, request);
-    if (!paid.ok) return paid;
-
-    const didTransition = await tryTransitionOrderStatus(
-      order.id,
-      [OrderStatus.Releasable],
-      OrderStatus.Completed,
-      { payoutTxid: paid.paymentHash },
-    );
-
-    if (!didTransition) {
-      const current = await getOrder(order.id).catch(() => null);
-      const alreadyCompleted =
-        current?.status === OrderStatus.Completed ||
-        current?.status === OrderStatus.ExternallyCompleted;
-      if (!alreadyCompleted) {
-        console.error(
-          `[lightning] Pago ${paid.paymentHash} enviado pero la orden ${order.id} no pasó a COMPLETED (status actual: ${current?.status})`,
-        );
+    if (!paid.ok) {
+      const state = await getPaymentState(paymentHash);
+      if (state.state === "confirmed") {
+        await completeLightningOrder(order.id, state.paymentHash);
+        return {
+          ok: true,
+          paymentHash: state.paymentHash,
+          feeSats: state.feeSats,
+        };
       }
+      if (state.state === "pending") return failure("payment-pending");
+      if (state.state === "unknown") {
+        return failure("payment-pending", state.cause);
+      }
+
+      await releaseLightningPayoutAttempt(order.id, paymentHash);
+      return paid;
     }
+
+    await completeLightningOrder(order.id, paid.paymentHash);
 
     return {
       ok: true,
@@ -349,6 +452,8 @@ export function mapLightningSettlementError(
   switch (reason) {
     case "in-progress":
       return dict.lightningInProgress;
+    case "payment-pending":
+      return dict.lightningPaymentPending;
     case "already-processed":
       return dict.lightningAlreadyProcessed;
     case "invoice-expired":

@@ -179,6 +179,50 @@ export async function setPayoutInvoice(orderId: string, invoice: string) {
     .where(eq(orders.id, orderId));
 }
 
+/** Registra la liquidación del hold invoice (solo la primera vez). */
+export async function markHoldInvoiceSettled(orderId: string) {
+  return tryConditionalUpdate(orderId, isNull(orders.holdSettledAt), {
+    holdSettledAt: Date.now(),
+  });
+}
+
+/** Reserva atómicamente el hash de pago para evitar envíos duplicados. */
+export async function reserveLightningPayout(
+  orderId: string,
+  paymentHash: string,
+  request: string,
+): Promise<boolean> {
+  return tryConditionalUpdate(
+    orderId,
+    and(
+      eq(orders.status, OrderStatus.Releasable),
+      isNull(orders.payoutPaymentHash),
+    ),
+    {
+      payoutPaymentHash: paymentHash,
+      payoutRequestResolved: request,
+    },
+  );
+}
+
+/** Libera el intento de pago solo si el hash sigue siendo el mismo. */
+export async function releaseLightningPayoutAttempt(
+  orderId: string,
+  paymentHash: string,
+): Promise<boolean> {
+  return tryConditionalUpdate(
+    orderId,
+    and(
+      eq(orders.status, OrderStatus.Releasable),
+      eq(orders.payoutPaymentHash, paymentHash),
+    ),
+    {
+      payoutPaymentHash: null,
+      payoutRequestResolved: null,
+    },
+  );
+}
+
 export async function setRefundAddress(orderId: string, address: string) {
   await db
     .update(orders)

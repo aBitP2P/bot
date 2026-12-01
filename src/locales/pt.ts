@@ -523,6 +523,8 @@ export default {
     `🎉 *Reembolso realizado com sucesso!*\n\nA fatura de retenção foi cancelada e seus fundos foram liberados de volta para sua carteira.`,
   lightningInProgress:
     "⏳ Já existe uma operação em andamento para esta ordem. Aguarde alguns segundos e tente novamente.",
+  lightningPaymentPending:
+    "⏳ O pagamento Lightning já foi iniciado e continua pendente de confirmação. Não o repita: aguarde a resolução e execute /claim novamente para ver o resultado.",
   lightningAlreadyProcessed: "ℹ️ Esta ordem já foi processada.",
   lightningInvoiceExpired:
     "❌ A fatura ou endereço Lightning de recebimento não é mais válido ou expirou. Use o comando /setaddress para atualizar a fatura.",

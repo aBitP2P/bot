@@ -56,7 +56,10 @@ export const orders = mysqlTable("orders", {
   holdInvoiceHash: varchar("hold_invoice_hash", { length: 64 }), 
   holdInvoiceRequest: text("hold_invoice_request"),              
   holdInvoicePreimageEncrypted: text("hold_invoice_preimage_enc"),    
+  holdSettledAt: bigint("hold_settled_at", { mode: "number" }),
   payoutInvoice: text("payout_invoice"),
+  payoutPaymentHash: varchar("payout_payment_hash", { length: 64 }),
+  payoutRequestResolved: text("payout_request_resolved"),
 
   createdAt: bigint("created_at", { mode: "number" }).notNull().$defaultFn(() => Date.now()),
   updatedAt: bigint("updated_at", { mode: "number" }).notNull().$defaultFn(() => Date.now())

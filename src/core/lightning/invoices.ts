@@ -60,7 +60,7 @@ export const createHodlInvoiceForOrder = async (
   const wasSuccess = await setHodlInvoiceData(order.id, {
     holdInvoiceHash: id,
     holdInvoiceRequest: invoice.request,
-    holdInvoicePreimageEncrypted: encryptData(preimage.toString("hex"), process.env.PREIMAGE_KEY!)
+    holdInvoicePreimageEncrypted: await encryptData(preimage.toString("hex"), process.env.PREIMAGE_KEY!)
   });
 
   if (!wasSuccess) throw new Error("Hold invoice no establecida, el estado de la orden es inválida.")

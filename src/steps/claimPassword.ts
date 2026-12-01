@@ -55,7 +55,7 @@ async function claimWithPassword(
 
   let signerMnemonic: string;
   try {
-    signerMnemonic = decryptData(ctx.user.encryptedMnemonic!, password);
+    signerMnemonic = await decryptData(ctx.user.encryptedMnemonic!, password);
   } catch (error) {
     return ctx.reply(ctx.dict.invalidPassword(`/claim ${orderId}`), {
       parse_mode: "Markdown",

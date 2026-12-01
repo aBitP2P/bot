@@ -267,7 +267,7 @@ export async function settleOrderToBuyer(
 
     let secret: string;
     try {
-      secret = decryptData(encryptedPreimage, preimageKey);
+      secret = await decryptData(encryptedPreimage, preimageKey);
     } catch (cause) {
       return failure("preimage-decrypt-failed", cause);
     }

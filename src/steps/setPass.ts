@@ -31,7 +31,7 @@ export async function setPassStep(ctx: CommandContext) {
   }
 
   const wallet = generateWallet();
-  const encryptedMnemonic = encryptData(wallet.mnemonic, password);
+  const encryptedMnemonic = await encryptData(wallet.mnemonic, password);
 
   const [res] = (await db
     .update(users)

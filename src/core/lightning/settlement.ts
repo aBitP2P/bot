@@ -56,11 +56,13 @@ const inFlight = new Set<string>();
 
 /**
  * Porcentaje máximo del monto a pagar que se acepta como comisión de routing.
- * `MAX_ROUTING_FEE=0.002` equivale a 0.2%.
+ * El valor de `MAX_ROUTING_FEE` se expresa como porcentaje:
+ * `MAX_ROUTING_FEE=0.2` equivale a 0.2%.
  */
 const MAX_ROUTING_FEE_RATIO = (() => {
   const value = Number(process.env.MAX_ROUTING_FEE);
-  return Number.isFinite(value) && value > 0 ? value : 0.002;
+  const percent = Number.isFinite(value) && value > 0 ? value : 0.2;
+  return percent / 100;
 })();
 
 function maxRoutingFeeSats(amountSats: number): number {

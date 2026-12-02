@@ -19,7 +19,7 @@ export async function cancelCommand(ctx: CommandContext) {
   const userId = ctx.from.id;
   const dict = ctx.dict;
 
-  const args = ctx.message.text.split(" ");
+  const args = ctx.message.text.trim().split(/\s+/);
   if (args.length < 2) {
     let userOrders = await getUserOrders(userId);
     if (userOrders.length === 0) return ctx.reply(dict.noOrdersFound);

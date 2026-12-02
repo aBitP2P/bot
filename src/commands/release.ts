@@ -23,7 +23,7 @@ import { notifyUser } from "../utils/telegram.js";
 export async function releaseCommand(ctx: CommandContext) {
   const userId = ctx.from.id;
 
-  const args = ctx.message.text.split(" ");
+  const args = ctx.message.text.trim().split(/\s+/);
   if (args.length < 2) {
     const fiatSentOrders = await db
       .select()

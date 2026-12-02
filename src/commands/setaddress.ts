@@ -12,7 +12,7 @@ export async function setAddressCommand(ctx: CommandContext) {
   const userId = ctx.from.id;
   const dict = ctx.dict;
 
-  const args = ctx.message.text.split(" ");
+  const args = ctx.message.text.trim().split(/\s+/);
   if (args.length < 2) {
     const claimableOrders = (await getClaimableOrders(userId)).filter(
       (o) => o.status === OrderStatus.Releasable,

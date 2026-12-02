@@ -21,10 +21,15 @@ export const userMiddleware = async (
       return;
   }
 
-  if (ctx.chat && ctx.chat.type === "private" && !ctx.from.username) {
-    await ctx.reply(dictionaries["es"].telegramUsernameRequired, {
-      parse_mode: "Markdown",
-    });
+  if (!ctx.from.username) {
+    const message = dictionaries["en"].telegramUsernameRequired;
+    if (ctx.callbackQuery) {
+      await ctx.answerCbQuery(message.replace(/[*_`]/g, ""), {
+        show_alert: true,
+      });
+    } else if (ctx.chat && ctx.chat.type === "private") {
+      await ctx.reply(message, { parse_mode: "Markdown" });
+    }
     return;
   }
 

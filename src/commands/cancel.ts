@@ -160,12 +160,13 @@ export async function handleOrderCancelFromCommand(
       // El taker se retira: la oferta del creador sigue viva, se republica.
       // handleOrderCancelledRepublish hace su propio UPDATE; usamos el status
       // actual ya validado arriba (no terminal) como única vía de entrada.
-      if (counterpartyId) {
+      const didReset = await handleOrderCancelledRepublish(ctx, orderId);
+      if (didReset && counterpartyId) {
         await notifyUser(ctx, counterpartyId, (d) =>
           d.matchCancelledRepublished(order.id),
         );
       }
-      return handleOrderCancelledRepublish(ctx, orderId);
+      return;
     }
 
     case OrderStatus.Unconfirmed:

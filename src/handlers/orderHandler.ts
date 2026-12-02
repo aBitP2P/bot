@@ -93,9 +93,10 @@ export async function handleOrderCancelledRepublish(
   );
 
   if (!didReset) {
-    return ctx.callbackQuery
-      ? ctx.answerCbQuery(ctx.dict.cancelNotAllowed, { show_alert: true })
-      : ctx.reply(ctx.dict.cancelNotAllowed);
+    ctx.callbackQuery
+      ? await ctx.answerCbQuery(ctx.dict.cancelNotAllowed, { show_alert: true })
+      : await ctx.reply(ctx.dict.cancelNotAllowed);
+    return false;
   }
 
   const msg = customMessage || ctx.dict.orderCancelled;
@@ -108,6 +109,7 @@ export async function handleOrderCancelledRepublish(
   const orderCreator = (await getUser(order!.creatorId))!;
 
   await publishOrderToChannel(ctx.telegram, order!, orderCreator);
+  return true;
 }
 
 export async function handleTakeOrder(ctx: CallbackContext, orderId: string) {

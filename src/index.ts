@@ -9,7 +9,7 @@ import {
 import { userMiddleware } from "./middlewares/auth.js";
 import { Strings } from "./shared/constants.js";
 import { resetSession } from "./utils/session.js";
-import { registerCommands } from "./bot/commands.js";
+import { registerCommands, isRegisteredCommand } from "./bot/commands.js";
 import { registerCallbacks } from "./bot/callbacks.js";
 import { registerClaimActions } from "./bot/claimActions.js";
 import { registerTextHandler } from "./bot/textHandler.js";
@@ -30,7 +30,7 @@ bot.use((ctx, next) => {
   if (
     ctx.message &&
     "text" in ctx.message &&
-    ctx.message.text.startsWith("/")
+    isRegisteredCommand(ctx.message.text)
   ) {
     resetSession(ctx);
   }

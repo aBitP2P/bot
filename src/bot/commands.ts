@@ -3,6 +3,35 @@ import type { BotContext } from "../types.js";
 import { cancelWizard, startOrderWizard } from "../wizards/orderWizard.js";
 import * as c from "../commands/index.js";
 
+const COMMAND_NAMES = new Set([
+  "start",
+  "buy",
+  "sell",
+  "exit",
+  "setpass",
+  "claim",
+  "setaddress",
+  "fiatsent",
+  "release",
+  "cancel",
+  "listorders",
+  "dispute",
+  "takedispute",
+  "settle",
+  "help",
+  "setlang",
+  "fees",
+  "setfee",
+  "backup",
+]);
+
+export function isRegisteredCommand(text: string): boolean {
+  const [head] = text.trim().split(/\s+/);
+  if (!head || !head.startsWith("/")) return false;
+  const name = head.slice(1).toLowerCase();
+  return COMMAND_NAMES.has(name);
+}
+
 export function registerCommands(bot: Telegraf<BotContext>) {
   bot.command("buy", (ctx) => startOrderWizard(ctx, "BUY"));
   bot.command("sell", (ctx) => startOrderWizard(ctx, "SELL"));

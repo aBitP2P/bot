@@ -16,7 +16,7 @@ import { generateOrderId } from "../utils/crypto.js";
 import { safeDeleteMsg, safeRemoveMarkup } from "../utils/telegram.js";
 import { resetSession } from "../utils/session.js";
 import { publishOrderToChannel as publishOrderToChannelService } from "../services/orderPublisher.js";
-import { formatFiatAmount } from "../utils/format.js";
+import { formatFiatAmount, escapeMarkdown } from "../utils/format.js";
 import { isValidMarginPercent, parseCustomMargin } from "../utils/margin.js";
 import { Markup } from "telegraf";
 import { SettlementMethodType, getSettlementMethodLabel } from "../shared/constants.js";
@@ -57,7 +57,9 @@ function getWizardPreviewText(
     marginText = draft.margin > 0 ? `+${draft.margin}%` : `${draft.margin}%`;
   }
 
-  const methodText = draft.paymentMethod || "";
+  const methodText = draft.paymentMethod
+    ? escapeMarkdown(draft.paymentMethod)
+    : "";
   const promptText = customPrompt ?? getPromptForStep(step, lang);
 
   return dict.wizardPreview(

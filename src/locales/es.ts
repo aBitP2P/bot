@@ -397,7 +397,8 @@ export default {
   resetFeeButton: "♻️ Volver por defecto (Económica)",
   feeResetSuccess:
     "✅ Tu tarifa ha vuelto a la configuración económica por defecto.",
-  errorProcessingTx: (err: string) => `❌ *Error en la red:*\n\`${err}\``,
+  errorProcessingTx: (err: string) =>
+    `❌ *Error en la red:*\n\`${err.replace(/`/g, "'")}\``,
 
   // ─────────────────────────── Fiat & Release ───────────────────────────
   selectReleasableOrder:

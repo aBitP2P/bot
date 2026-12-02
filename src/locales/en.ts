@@ -395,7 +395,8 @@ export default {
     `✅ The network fee has been set to ${newFee} sats/vB`,
   resetFeeButton: "♻️ Return to default (Economy)",
   feeResetSuccess: "✅ Your fee has been reset to the default economy setting.",
-  errorProcessingTx: (err: string) => `❌ *Network error:*\n\`${err}\``,
+  errorProcessingTx: (err: string) =>
+    `❌ *Network error:*\n\`${err.replace(/`/g, "'")}\``,
 
   // ─────────────────────────── Fiat & Release ───────────────────────────
   selectReleasableOrder:

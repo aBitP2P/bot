@@ -398,7 +398,8 @@ export default {
     `✅ A taxa da rede foi definida para ${newFee} sats/vB`,
   resetFeeButton: "♻️ Voltar ao padrão (Econômica)",
   feeResetSuccess: "✅ Sua taxa voltou para a configuração econômica padrão.",
-  errorProcessingTx: (err: string) => `❌ *Erro na rede:*\n\`${err}\``,
+  errorProcessingTx: (err: string) =>
+    `❌ *Erro na rede:*\n\`${err.replace(/`/g, "'")}\``,
 
   // ─────────────────────────── FIAT e Liberação ───────────────────────────
   selectReleasableOrder:

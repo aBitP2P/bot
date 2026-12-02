@@ -13,6 +13,9 @@ import { REQUIRED_CONFIRMATIONS } from "../../shared/constants.js";
 import * as ecc from "tiny-secp256k1"
 import BIP32Factory from "bip32";
 import { getUser } from "../../db/users.js";
+import { getOrder, tryConditionalUpdate } from "../../db/orders.js";
+import { isNull } from "drizzle-orm";
+import { orders } from "../../db/schema.js";
 
 export const DUST_LIMIT = 546;
 const bip32 = BIP32Factory(ecc);
@@ -170,11 +173,22 @@ export async function buildReleasePsbt(
     );
 
   const botOutput = totalInput - buyerOutput - minerFee;
-
-  if (botOutput >= DUST_LIMIT) {
+  const hasFeeOutput = botOutput >= DUST_LIMIT;
+  let feeIndex = order.feeIndex;
+  if (hasFeeOutput && feeIndex === null) {
+    const indexCandidate = await getNextDerivationIndex("fee_derivation_index");
+    const didReserve = await tryConditionalUpdate(
+      order.id,
+      isNull(orders.feeIndex),
+      { feeIndex: indexCandidate }
+    );
+    if (didReserve) feeIndex = indexCandidate;
+    else feeIndex = (await getOrder(order.id))?.feeIndex ?? null;
+  }
+  if (hasFeeOutput && feeIndex !== null) {
     psbt.addOutput({ address: order.buyerAddress!, value: BigInt(buyerOutput) });
     psbt.addOutput({
-      address: getBotFeeAddress(await getNextDerivationIndex("fee_derivation_index")),
+      address: getBotFeeAddress(feeIndex),
       value: BigInt(botOutput),
     });
   } else {

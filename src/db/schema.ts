@@ -44,6 +44,7 @@ export const orders = mysqlTable("orders", {
   buyerXpub: text("buyer_xpub"),
   sellerXpub: text("seller_xpub"),
   escrowIndex: int("escrow_index").default(0),
+  feeIndex: int("fee_index"),
 
   amountSats: bigint("amount_sats", { mode: "number" }).notNull().default(0),
   escrowAddress: varchar("escrow_address", { length: 255 }),

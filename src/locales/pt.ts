@@ -51,7 +51,7 @@ export default {
 
   // ─────────────────────────── Configuração e Perfil ───────────────────────────
   telegramUsernameRequired:
-    "❌ **Nome de usuário obrigatório**\n\nVocê precisa configurar um @username do Telegram para interagir com este bot. Acesse *Configurações > Nome de usuário*, configure-o e tente novamente.",
+    "❌ *Nome de usuário obrigatório*\n\nVocê precisa configurar um @username do Telegram para interagir com este bot. Acesse *Configurações > Nome de usuário*, configure-o e tente novamente.",
   setYourPersonalPassword:
     "❌ Primeiro, você precisa definir sua senha usando /setpass para poder aceitar ou criar ordens.",
   onChainRequiresPassword:
@@ -287,7 +287,7 @@ export default {
     `• *Deseja confirmar e iniciar a negociação?*\n\n` +
     `ID: \`${id}\``,
   promptExactAmount: (range: string, fiat: string) =>
-    `Esta ordem permite um intervalo de **${range} ${fiat}**.\n\n` +
+    `Esta ordem permite um intervalo de *${range} ${fiat}*.\n\n` +
     `💬 *Digite no chat o valor exato com o qual deseja realizar a negociação (somente números):*`,
   askBuyerAddress: (estimatedSats: number) =>
     "📍 *Envie o endereço on-chain de Bitcoin* onde você receberá os fundos.\n_(Certifique-se de que ele está correto. Não nos responsabilizamos por erros.)_\n\n" +
@@ -360,12 +360,12 @@ export default {
   escrowConfirmedBuyer: (sellerContact: string, orderId: string) =>
     `✅ *Escrow financiado e confirmado!*\n\n` +
     `Os fundos estão protegidos no cofre seguro.\n\n` +
-    `🗣 **Entre em contato com o vendedor aqui:** ${sellerContact}\n\n` +
+    `🗣 *Entre em contato com o vendedor aqui:* ${sellerContact}\n\n` +
     `_Instruções: realize o pagamento pelo método combinado. Depois de enviar o dinheiro, execute o comando_ \`/fiatsent ${orderId}\` _para notificar o vendedor._`,
   escrowConfirmedSeller: (buyerContact: string, orderId: string) =>
     `✅ *Escrow financiado e confirmado!*\n\n` +
     `Seus fundos estão protegidos no cofre seguro.\n\n` +
-    `🗣 **Entre em contato com o comprador aqui:** ${buyerContact}\n\n` +
+    `🗣 *Entre em contato com o comprador aqui:* ${buyerContact}\n\n` +
     `_Instruções: aguarde o pagamento do comprador. Depois de confirmar que o dinheiro está na sua conta, execute o comando_ \`/release ${orderId}\` _para liberar os fundos._`,
   feesList: (
     botFee: string,
@@ -416,7 +416,7 @@ export default {
   fiatSentToSeller: (orderId: string, buyerName: string) =>
     `🔔 *Pagamento informado pelo comprador!*\n\n` +
     `${buyerName} informou que já enviou o pagamento FIAT para sua conta.\n\n` +
-    `**INSTRUÇÕES:**\n` +
+    `*INSTRUÇÕES:*\n` +
     `1. Verifique sua conta bancária ou o método de pagamento combinado.\n` +
     `2. Confirme se o valor está correto.\n` +
     `3. Se estiver tudo certo, libere os Bitcoins executando:\n\n` +
@@ -428,10 +428,10 @@ export default {
     fiatCode: string,
   ) =>
     `⚠️ *Confirmação de Liberação*\n\n` +
-    `Você está prestes a liberar os fundos em Bitcoin do cofre em favor de @**${buyerName}**.\n\n` +
+    `Você está prestes a liberar os fundos em Bitcoin do cofre em favor de @*${buyerName}*.\n\n` +
     `📋 *Detalhes da Ordem:*\n` +
     `• *ID da Ordem:* \`#${orderId}\`\n` +
-    `• *Valor a verificar:* **${fiatAmount} ${fiatCode}**\n\n` +
+    `• *Valor a verificar:* *${fiatAmount} ${fiatCode}*\n\n` +
     `🏦 *Antes de continuar, é estritamente necessário que você acesse sua conta bancária ou carteira e verifique por conta própria se o pagamento foi devidamente creditado.*\n\n` +
     `_Lembre-se de que, uma vez liberados, os fundos em Bitcoin não poderão ser recuperados sob nenhuma circunstância._\n\n` +
     `Deseja confirmar a liberação definitiva dos fundos?`,
@@ -490,10 +490,10 @@ export default {
     minerFeeRate: number,
   ) =>
     `🔐 *Reivindicar Fundos*\n\n` +
-    `**Detalhamento da transação:**\n` +
+    `*Detalhamento da transação:*\n` +
     `├ Endereço: \`${receivingAddress}\`\n` +
     `├ Taxa de mineração (est.): \`-${minerFee / 100_000_000} BTC\` (${minerFeeRate} sats/vB)\n` +
-    `└ **Você receberá aprox.:** \`${finalAmount / 100_000_000} BTC\`\n\n` +
+    `└ *Você receberá aprox.:* \`${finalAmount / 100_000_000} BTC\`\n\n` +
     `💡 *Nota:* Se você não concordar com a taxa de mineração, pode usar /setfee para definir sua própria taxa e usar /claim novamente.\n\n` +
     `Escolha como deseja assinar esta transação 👇`,
   btnSignWithPassword: "🔑 Digitar senha",
@@ -680,7 +680,7 @@ export default {
   invalidPassword: (retryCommand: string) =>
     `❌ Senha incorreta. Tente novamente usando \`${retryCommand}\``,
   invalidAmountRange: (min: number, max: number) =>
-    `❌ O valor é inválido. Deve ser um número entre **${min}** e **${max}**.\nTente novamente:`,
+    `❌ O valor é inválido. Deve ser um número entre *${min}* e *${max}*.\nTente novamente:`,
   invalidAmountRangeOrder:
     "❌ O valor mínimo não pode ser maior que o valor máximo.\nTente novamente:",
   fiatValueBelowMinimun: (fiatCode: string, minValue: number) =>

@@ -50,7 +50,7 @@ export default {
 
   // ─────────────────────────── Config & Profile ───────────────────────────
   telegramUsernameRequired:
-    "❌ **Username required**\n\nYou need to set up a Telegram @username to interact with this bot. Go to *Settings > Username*, set it up, and try again.",
+    "❌ *Username required*\n\nYou need to set up a Telegram @username to interact with this bot. Go to *Settings > Username*, set it up, and try again.",
   setYourPersonalPassword:
     "❌ You must first set your password with /setpass to take or create orders.",
   onChainRequiresPassword:
@@ -285,7 +285,7 @@ export default {
     `• *Do you want to confirm and start the trade?*\n\n` +
     `ID: \`${id}\``,
   promptExactAmount: (range: string, fiat: string) =>
-    `This order allows a range of **${range} ${fiat}**.\n\n` +
+    `This order allows a range of *${range} ${fiat}*.\n\n` +
     `💬 *Please type in the chat the exact amount* you wish to trade for (numbers only):`,
   askBuyerAddress: (estimatedSats: number) =>
     "📍 *Please, send your on-chain Bitcoin address* where you will receive the funds.\n_(Make sure it is correct, we are not responsible for mistakes)_\n\n" +
@@ -358,12 +358,12 @@ export default {
   escrowConfirmedBuyer: (sellerContact: string, orderId: string) =>
     `✅ *Escrow Funded and Confirmed!*\n\n` +
     `The funds are secured in the secure vault.\n\n` +
-    `🗣 **Contact the seller here:** ${sellerContact}\n\n` +
+    `🗣 *Contact the seller here:* ${sellerContact}\n\n` +
     `_Instructions: Make the payment via the agreed method. Once the money is transferred, run the command_ \`/fiatsent ${orderId}\` _to notify the seller._`,
   escrowConfirmedSeller: (buyerContact: string, orderId: string) =>
     `✅ *Escrow Funded and Confirmed!*\n\n` +
     `Your funds are secured in the secure vault.\n\n` +
-    `🗣 **Contact the buyer here:** ${buyerContact}\n\n` +
+    `🗣 *Contact the buyer here:* ${buyerContact}\n\n` +
     `_Instructions: Wait for the buyer's payment. Once you verify the money is in your account, run the command_ \`/release ${orderId}\` _to release the funds._`,
   feesList: (
     botFee: string,
@@ -412,7 +412,7 @@ export default {
   fiatSentToSeller: (orderId: string, buyerName: string) =>
     `🔔 *Payment reported by the buyer!*\n\n` +
     `${buyerName} indicates they have already sent the FIAT payment to your account.\n\n` +
-    `**INSTRUCTIONS:**\n` +
+    `*INSTRUCTIONS:*\n` +
     `1. Check your bank account or agreed payment method.\n` +
     `2. Confirm the amount is correct.\n` +
     `3. If everything is fine, release the Bitcoins by running:\n\n` +
@@ -424,10 +424,10 @@ export default {
     fiatCode: string,
   ) =>
     `⚠️ *Release Confirmation*\n\n` +
-    `You are about to release the Bitcoin funds from the vault to @**${buyerName}**.\n\n` +
+    `You are about to release the Bitcoin funds from the vault to @*${buyerName}*.\n\n` +
     `📋 *Order Details:*\n` +
     `• *Order ID:* \`#${orderId}\`\n` +
-    `• *Amount to verify:* **${fiatAmount} ${fiatCode}**\n\n` +
+    `• *Amount to verify:* *${fiatAmount} ${fiatCode}*\n\n` +
     `🏦 *Before proceeding, you must log in to your bank account or wallet and verify for yourself that the payment has been properly credited.*\n\n` +
     `_Remember that once released, the Bitcoin funds cannot be recovered under any circumstances._\n\n` +
     `Do you want to confirm the final release of the funds?`,
@@ -486,10 +486,10 @@ export default {
     minerFeeRate: number,
   ) =>
     `🔐 *Claim Funds*\n\n` +
-    `**Transaction breakdown:**\n` +
+    `*Transaction breakdown:*\n` +
     `├ Address: \`${receivingAddress}\`\n` +
     `├ Miner fee (est.): \`-${minerFee / 100_000_000} BTC\` (${minerFeeRate} sats/vB)\n` +
-    `└ **You will receive approx.:** \`${finalAmount / 100_000_000} BTC\`\n\n` +
+    `└ *You will receive approx.:* \`${finalAmount / 100_000_000} BTC\`\n\n` +
     `💡 *Note:* If you don't agree with the miner fee, you can use /setfee to set your own rate and run /claim again.\n\n` +
     `Choose how you want to sign this transaction 👇`,
   btnSignWithPassword: "🔑 Enter password",
@@ -676,7 +676,7 @@ export default {
   invalidPassword: (retryCommand: string) =>
     `❌ Incorrect password. Please try again with \`${retryCommand}\``,
   invalidAmountRange: (min: number, max: number) =>
-    `❌ The amount is invalid. It must be a number between **${min}** and **${max}**.\nTry again:`,
+    `❌ The amount is invalid. It must be a number between *${min}* and *${max}*.\nTry again:`,
   invalidAmountRangeOrder:
     "❌ The minimum amount cannot be greater than the maximum amount.\nTry again:",
   fiatValueBelowMinimun: (fiatCode: string, minValue: number) =>

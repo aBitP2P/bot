@@ -299,6 +299,8 @@ export default {
     "` sats.",
   payoutDetailsUpdated: (orderId: string) =>
     `✅ *Payout details updated.*\n\nYou can now claim the funds with \`/claim ${orderId}\``,
+  payoutInProgressCannotChange:
+    "⏳ A payout is already in progress for this order. The payout destination cannot be changed until it is resolved. Please try again later.",
   waitMaker:
     "⏳ Perfect. Please, *wait for the counterparty to confirm* if they wish to proceed with the order.",
   waitTaker:

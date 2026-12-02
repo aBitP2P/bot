@@ -301,6 +301,8 @@ export default {
     "` sats.",
   payoutDetailsUpdated: (orderId: string) =>
     `✅ *Dados de recebimento atualizados.*\n\nAgora você pode reivindicar os fundos com \`/claim ${orderId}\``,
+  payoutInProgressCannotChange:
+    "⏳ Já existe um pagamento em andamento para esta ordem. O destino de recebimento não pode ser alterado até que o pagamento seja resolvido. Tente novamente mais tarde.",
   waitMaker:
     "⏳ Perfeito. *Aguarde a confirmação da contraparte* para continuar com a ordem.",
   waitTaker:

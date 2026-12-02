@@ -130,7 +130,7 @@ function isPaymentNotInitiated(cause: unknown): boolean {
 }
 
 /** Consulta el pago antes de reintentar; `pending`/`unknown` bloquean el envío. */
-async function getPaymentState(paymentHash: string): Promise<PaymentState> {
+export async function getPaymentState(paymentHash: string): Promise<PaymentState> {
   try {
     const payment = await getPayment({ lnd, id: paymentHash });
     if (payment.is_confirmed) {

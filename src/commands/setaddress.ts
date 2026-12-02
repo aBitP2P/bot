@@ -1,10 +1,12 @@
-import { getClaimableOrders, getOrder } from "../db/orders.js";
+import { getClaimableOrders, getOrder, releaseLightningPayoutAttempt } from "../db/orders.js";
 import { buildOrderSelectKeyboard } from "../shared/keyboards.js";
 import { OrderStatus, SettlementMethodType } from "../shared/constants.js";
-import type { CallbackContext, CommandContext } from "../types.js";
+import type { CallbackContext, CommandContext, OrderRecord } from "../types.js";
 import { getParties } from "../utils/order.js";
 import { safeDeleteMsg } from "../utils/telegram.js";
 import { getBuyerNetSats } from "../config/fees.js";
+import { findSpendingTxid } from "../core/bitcoin/transactions.js";
+import { getPaymentState } from "../core/lightning/settlement.js";
 
 export async function setAddressCommand(ctx: CommandContext) {
   const userId = ctx.from.id;
@@ -51,6 +53,8 @@ export async function handleAddressChange(
   const { buyerId } = getParties(order);
   if (ctx.from.id !== buyerId) return ctx.reply(dict.onlyBuyer);
 
+  if (await isPayoutDestinationLocked(order)) return ctx.reply(dict.payoutInProgressCannotChange);
+
   const expectedSats = getBuyerNetSats(order.amountSats);
   ctx.session.awaitingAddressForOrder = orderId;
 
@@ -60,4 +64,20 @@ export async function handleAddressChange(
       : dict.askBuyerAddress(expectedSats),
     { parse_mode: "Markdown" },
   );
+}
+
+export async function isPayoutDestinationLocked(order: OrderRecord): Promise<boolean> {
+  if (order.settlementMethod === SettlementMethodType.OnChain) {
+    if (order.payoutTxid) return true;
+    if (order.escrowAddress && (await findSpendingTxid(order.escrowAddress))) return true;
+    return false;
+  }
+
+  if (!order.payoutPaymentHash) return false;
+  const state = await getPaymentState(order.payoutPaymentHash);
+  if (state.state === "pending" || state.state === "unknown") return true;
+  if (state.state === "confirmed") return true;
+
+  await releaseLightningPayoutAttempt(order.id, order.payoutPaymentHash);
+  return false;
 }

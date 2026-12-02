@@ -20,6 +20,7 @@ import { getBuyerNetSats } from "../config/fees.js";
 import { claimPasswordStep, setPassStep, claimRefundAddressStep } from "../steps/index.js";
 import { OrderStatus, SettlementMethodType } from "../shared/constants.js";
 import { getParties } from "../utils/order.js";
+import { isPayoutDestinationLocked } from "../commands/setaddress.js";
 
 export function registerTextHandler(bot: Telegraf<BotContext>) {
   bot.on(message("text"), async (ctx, next) => {
@@ -102,6 +103,7 @@ export function registerTextHandler(bot: Telegraf<BotContext>) {
       const isLightning =
         order.settlementMethod === SettlementMethodType.Lightning;
 
+      if (await isPayoutDestinationLocked(order)) return ctx.reply(ctx.dict.payoutInProgressCannotChange);
       if (isLightning) {
         const expectedSats = getBuyerNetSats(order.amountSats);
         const validation = await validateLightningPayout(address, expectedSats);

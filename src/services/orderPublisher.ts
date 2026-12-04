@@ -36,6 +36,7 @@ export async function publishOrderToChannel(
       amountFiat: formatFiatAmount(order.amountFiat),
       fiat: order.fiatCode,
       payDirection: isSell ? dict.payDirectionSell : dict.payDirectionBuy,
+      tradesCount: creator.tradesCount,
       method: escapeMarkdown(order.paymentMethod),
       daysUsing: Math.floor((Date.now() - creator.createdAt) / 86400000),
       margin: order.margin,

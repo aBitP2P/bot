@@ -157,6 +157,7 @@ export default {
     amountFiat,
     fiat,
     payDirection,
+    tradesCount,
     method,
     daysUsing,
     margin,
@@ -168,6 +169,7 @@ export default {
     amountFiat: string;
     fiat: string;
     payDirection: string;
+    tradesCount: number;
     method: string;
     daysUsing: number;
     margin: number;
@@ -179,7 +181,7 @@ export default {
     `${payDirection} ${method}\n\n` +
     `Rede: ${chain}\n\n` +
     `${margin === 0 ? "A preço de mercado" : `*${margin > 0 ? "+" : ""}${margin} %* sobre o preço de mercado`}\n\n` +
-    `${daysUsing} dias · ${ratingLabel}\n` +
+    `${daysUsing} dias · ${ratingLabel} (${tradesCount})\n` +
     `ID: \`${id}\``,
   orderPublishedSuccess: (orderId: string) =>
     "✅ *Ordem publicada com sucesso no canal!*\n" +

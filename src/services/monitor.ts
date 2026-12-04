@@ -1,7 +1,7 @@
 import { and, eq, inArray, lte, or } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { orders } from "../db/schema.js";
-import { checkEscrowFunding, fetchMempool } from "../core/bitcoin/index.js";
+import { checkEscrowFunding } from "../core/bitcoin/index.js";
 import { Telegraf } from "telegraf";
 import {
   type BotContext,
@@ -26,8 +26,20 @@ const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const POLL_INTERVAL_MS = 20_000;
 const MAX_ESCROW_UTXOS = 2;
+const DISAPPEARANCE_CONFIRMATION_POLLS = 3;
 const notifiedPartial = new Set<string>();
 const notifiedTooManyUtxos = new Set<string>();
+const zeroFundingStreak = new Map<string, number>();
+
+function recordZeroFunding(orderId: string): number {
+  const streak = (zeroFundingStreak.get(orderId) ?? 0) + 1;
+  zeroFundingStreak.set(orderId, streak);
+  return streak;
+}
+
+function resetZeroFunding(orderId: string): void {
+  zeroFundingStreak.delete(orderId);
+}
 
 /**
  * Estados en los que todavía puede existir un hold invoice con sats retenidos.
@@ -233,20 +245,19 @@ export function startEscrowMonitor(bot: Bot) {
         OrderStatus.WaitingEscrow,
         OrderStatus.Unconfirmed,
       );
-      if (pendingOrders.length === 0) return;
 
-      let currentHeight: number;
-      try {
-        const tipRes = await fetchMempool("blocks/tip/height");
-        if (!tipRes.ok) return;
-        currentHeight = parseInt(await tipRes.text(), 10);
-      } catch {
+      if (pendingOrders.length === 0) {
+        zeroFundingStreak.clear();
         return;
+      }
+      const pendingIds = new Set(pendingOrders.map((order) => order.id));
+      for (const orderId of zeroFundingStreak.keys()) {
+        if (!pendingIds.has(orderId)) zeroFundingStreak.delete(orderId);
       }
 
       for (const order of pendingOrders) {
         await new Promise((res) => setTimeout(res, 500));
-        await checkPendingEscrow(bot, order, currentHeight);
+        await checkPendingEscrow(bot, order);
       }
     } catch (err) {
       console.error("Error en monitor de escrows:", err);
@@ -254,18 +265,17 @@ export function startEscrowMonitor(bot: Bot) {
   });
 }
 
-async function checkPendingEscrow(
-  bot: Bot,
-  order: OrderRecord,
-  currentHeight: number,
-) {
+async function checkPendingEscrow(bot: Bot, order: OrderRecord) {
   if (!order.escrowAddress) return;
 
-  const fundingInfo = await checkEscrowFunding(
-    order.escrowAddress,
-    currentHeight,
-  );
+  // Se consulta la altura en cada sondeo (en lugar de reutilizar la del inicio
+  // del ciclo) para no compararla con datos de un bloque recién minado.
+  const fundingInfo = await checkEscrowFunding(order.escrowAddress);
   if (!fundingInfo) return;
+
+  if (fundingInfo.totalFundedSats > 0) {
+    resetZeroFunding(order.id);
+  }
 
   const expectedSats = getSellerDepositSats(order.amountSats);
   const { buyerId, sellerId } = getParties(order);
@@ -401,12 +411,22 @@ async function handleUnderfunded(
 ) {
   if (order.status === OrderStatus.Unconfirmed) {
     if (fundingInfo.totalFundedSats === 0) {
+      const zeroPolls = recordZeroFunding(order.id);
+
+      if (zeroPolls < DISAPPEARANCE_CONFIRMATION_POLLS) {
+        console.warn(
+          `[monitor] Saldo 0 transitorio en ${order.id} (${zeroPolls}/${DISAPPEARANCE_CONFIRMATION_POLLS}); se reintenta antes de cancelar.`,
+        );
+        return;
+      }
+
       const didCancel = await tryTransitionOrderStatus(
         order.id,
         [OrderStatus.Unconfirmed],
         OrderStatus.Cancelled,
       );
       if (didCancel) {
+        resetZeroFunding(order.id);
         await notifyUser(
           bot,
           seller,
@@ -597,12 +617,22 @@ async function handleEscrowTimeouts(bot: Bot, updatedBefore: number) {
 
     // Si ya hay fondos, el monitor de escrow sigue el flujo normal
     // (fondeo incompleto, UNCONFIRMED o ACTIVE según corresponda).
-    if (funding.totalFundedSats > 0) continue;
+    if (funding.totalFundedSats > 0) {
+      resetZeroFunding(order.id);
+      continue;
+    }
+
+    // Igual que en el monitor de escrow, un saldo cero aislado puede ser un
+    // fallo temporal del indexador; se exigen varios sondeos consecutivos.
+    if (recordZeroFunding(order.id) < DISAPPEARANCE_CONFIRMATION_POLLS) {
+      continue;
+    }
 
     await cancelExpiredEscrow({
       bot,
       order,
     });
+    resetZeroFunding(order.id);
   }
 }
 

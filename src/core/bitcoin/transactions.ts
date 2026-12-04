@@ -112,14 +112,6 @@ export async function checkEscrowFunding(
   requiredConf: number = REQUIRED_CONFIRMATIONS,
 ): Promise<{ totalFundedSats: number, confirmed: boolean, utxoCount: number } | null> {
   try {
-    const res = await fetchMempool(`address/${address}/utxo`, {
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
-    const utxos = await res.json();
-    
-    if (utxos.length === 0) return { totalFundedSats: 0, confirmed: false, utxoCount: 0 };
-
     let height = currentHeight;
     if (height === undefined) {
       const tipRes = await fetchMempool("blocks/tip/height", {
@@ -128,6 +120,14 @@ export async function checkEscrowFunding(
       if (!tipRes.ok) return null;
       height = parseInt(await tipRes.text(), 10);
     }
+
+    const res = await fetchMempool(`address/${address}/utxo`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const utxos = await res.json();
+
+    if (utxos.length === 0) return { totalFundedSats: 0, confirmed: false, utxoCount: 0 };
 
     const totalFundedSats = utxos.reduce(
       (acc: number, utxo: any) => acc + utxo.value,

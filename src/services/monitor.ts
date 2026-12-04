@@ -660,12 +660,7 @@ export async function cancelExpiredEscrow({
       [OrderStatus.WaitingEscrow],
       OrderStatus.Cancelled,
     );
-    if (!didCancel) {
-      // El listener onCanceled pudo haberla cancelado ya.
-      const fresh = await getOrder(order.id);
-      if (fresh?.status !== OrderStatus.Cancelled) return;
-      return;
-    }
+    if (!didCancel) return;
     await notifyUser(bot, order.creatorId, (d) =>
       d.makerTimeoutNotifyMaker(order.id),
     );

@@ -1,5 +1,6 @@
 import type { Telegram } from "telegraf";
-import { setChannelMessageId } from "../db/orders.js";
+import { getOrder, setChannelMessageId } from "../db/orders.js";
+import { publishOrderStatus } from "./nostrPublisher.js";
 import { getUserDict } from "../locales/index.js";
 import { buildTakeOrderKeyboard } from "../shared/keyboards.js";
 import type { OrderRecord, UserRecord } from "../types.js";
@@ -53,6 +54,16 @@ export async function publishOrderToChannel(
   );
 
   await setChannelMessageId(order.id, sentMsg.message_id);
+
+  const fullOrder = await getOrder(order.id);
+  if (fullOrder) {
+    void publishOrderStatus(fullOrder, creator).catch((error) => {
+      console.error(
+        `[nostr] No se pudo publicar la orden ${order.id}:`,
+        error,
+      );
+    });
+  }
 
   return sentMsg.message_id;
 }

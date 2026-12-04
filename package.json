@@ -20,6 +20,7 @@
     "ecpair": "^3.0.2",
     "lightning": "^14.1.0",
     "mysql2": "^3.24.4",
+    "nostr-tools": "^2.26.1",
     "qrcode": "^1.5.4",
     "telegraf": "^4.16.3",
     "tiny-secp256k1": "^2.2.4"

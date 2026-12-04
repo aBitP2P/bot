@@ -11,6 +11,8 @@ import {
 } from "drizzle-orm";
 import { db } from "./index.js";
 import { orders } from "./schema.js";
+import { getUser } from "./users.js";
+import { publishOrderStatus } from "../services/nostrPublisher.js";
 import type { ResultSetHeader } from "mysql2";
 import {
   OrderStatus,
@@ -118,7 +120,28 @@ export async function tryTransitionOrderStatus(
       and(eq(orders.id, orderId), inArray(orders.status, fromStatuses)),
     )) as unknown as [ResultSetHeader];
 
-  return result.affectedRows > 0;
+  const didTransition = result.affectedRows > 0;
+
+  if (didTransition && toStatus !== OrderStatus.Pending) {
+    void publishOrderStatusById(orderId).catch((error) => {
+      console.error(
+        `[nostr] No se pudo publicar el estado de la orden ${orderId}:`,
+        error,
+      );
+    });
+  }
+
+  return didTransition;
+}
+
+async function publishOrderStatusById(orderId: string): Promise<void> {
+  const order = await getOrder(orderId);
+  if (!order) return;
+
+  const creator = await getUser(order.creatorId);
+  if (!creator) return;
+
+  await publishOrderStatus(order, creator);
 }
 
 /**

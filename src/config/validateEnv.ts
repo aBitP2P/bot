@@ -24,4 +24,21 @@ export function validateEnv(): void {
     );
     process.exit(1);
   }
+
+  const nostrEnabled = ["true", "1"].includes(
+    (process.env.NOSTR_ENABLED ?? "").trim().toLowerCase(),
+  );
+  if (!nostrEnabled) return;
+
+  const missingNostr = ["NOSTR_PRIVATE_KEY", "NOSTR_RELAYS"].filter(
+    (name) => !process.env[name]?.trim(),
+  );
+  if (missingNostr.length > 0) {
+    console.error(
+      `❌ NOSTR_ENABLED está activo, pero faltan variables: ${missingNostr.join(
+        ", ",
+      )}.\nRevisa tu .env (ver .env.example).`,
+    );
+    process.exit(1);
+  }
 }

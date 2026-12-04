@@ -15,10 +15,21 @@ import { registerClaimActions } from "./bot/claimActions.js";
 import { registerTextHandler } from "./bot/textHandler.js";
 import { testLndConnection } from "./core/lightning/client.js";
 import { validateEnv } from "./config/validateEnv.js";
+import {
+  closeNostrPublisher,
+  getNostrPublisherIdentity,
+} from "./services/nostrPublisher.js";
 
 // Falla al arrancar si faltan variables requeridas (también se valida en
 // lightning/client.ts, antes de construir el cliente gRPC).
 validateEnv();
+
+const nostrIdentity = getNostrPublisherIdentity();
+if (nostrIdentity) {
+  console.log(
+    `[nostr] Publicando estados NIP-69 como ${nostrIdentity.npub} (${nostrIdentity.hex})`,
+  );
+}
 
 const bot = new Telegraf<BotContext>(process.env.BOT_TOKEN!);
 
@@ -74,5 +85,11 @@ resumeHoldInvoiceWatches(bot).catch((err) =>
 );
 bot.launch();
 
-process.once("SIGINT", () => bot.stop("SIGINT"));
-process.once("SIGTERM", () => bot.stop("SIGTERM"));
+process.once("SIGINT", () => {
+  closeNostrPublisher();
+  bot.stop("SIGINT");
+});
+process.once("SIGTERM", () => {
+  closeNostrPublisher();
+  bot.stop("SIGTERM");
+});

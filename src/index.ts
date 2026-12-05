@@ -14,6 +14,7 @@ import { registerCallbacks } from "./bot/callbacks.js";
 import { registerClaimActions } from "./bot/claimActions.js";
 import { registerTextHandler } from "./bot/textHandler.js";
 import { testLndConnection } from "./core/lightning/client.js";
+import { TELEGRAM_HANDLER_TIMEOUT_MS } from "./config/lightning.js";
 import { validateEnv } from "./config/validateEnv.js";
 import {
   closeNostrPublisher,
@@ -31,7 +32,9 @@ if (nostrIdentity) {
   );
 }
 
-const bot = new Telegraf<BotContext>(process.env.BOT_TOKEN!);
+const bot = new Telegraf<BotContext>(process.env.BOT_TOKEN!, {
+  handlerTimeout: TELEGRAM_HANDLER_TIMEOUT_MS,
+});
 
 bot.use(
   session({ defaultSession: (): SessionData => ({ step: "IDLE", draft: {} }) }),

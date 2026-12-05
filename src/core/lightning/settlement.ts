@@ -14,6 +14,7 @@ import {
   tryTransitionOrderStatus,
 } from "../../db/orders.js";
 import { getBuyerNetSats } from "../../config/fees.js";
+import { LIGHTNING_PAYMENT_TIMEOUT_MS } from "../../config/lightning.js";
 import { OrderStatus, SettlementMethodType } from "../../shared/constants.js";
 import type { Dictionary, OrderRecord } from "../../types.js";
 import { decryptData } from "../../utils/crypto.js";
@@ -75,10 +76,6 @@ function readPositiveIntEnv(name: string, fallback: number): number {
 }
 
 const LIGHTNING_MAX_PATHS = readPositiveIntEnv("LIGHTNING_MAX_PATHS", 16);
-const LIGHTNING_PAYMENT_TIMEOUT_MS = readPositiveIntEnv(
-  "LIGHTNING_PAYMENT_TIMEOUT_MS",
-  120_000,
-);
 
 function failure(
   reason: LightningSettlementReason,

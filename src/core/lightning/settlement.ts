@@ -69,6 +69,17 @@ function maxRoutingFeeSats(amountSats: number): number {
   return Math.max(1, Math.ceil(amountSats * MAX_ROUTING_FEE_RATIO));
 }
 
+function readPositiveIntEnv(name: string, fallback: number): number {
+  const value = Number(process.env[name]);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
+}
+
+const LIGHTNING_MAX_PATHS = readPositiveIntEnv("LIGHTNING_MAX_PATHS", 16);
+const LIGHTNING_PAYMENT_TIMEOUT_MS = readPositiveIntEnv(
+  "LIGHTNING_PAYMENT_TIMEOUT_MS",
+  120_000,
+);
+
 function failure(
   reason: LightningSettlementReason,
   cause?: unknown,
@@ -163,6 +174,8 @@ async function payBuyer(
       lnd,
       request,
       max_fee: maxRoutingFeeSats(expectedSats),
+      max_paths: LIGHTNING_MAX_PATHS,
+      pathfinding_timeout: LIGHTNING_PAYMENT_TIMEOUT_MS,
     });
 
     return {

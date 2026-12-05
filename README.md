@@ -130,6 +130,8 @@ LND_SOCKET=""       # host:puerto de LND (ej. 127.0.0.1:10009)
 PREIMAGE_KEY=""     # clave para cifrar las preimágenes de los hold invoices (openssl rand -hex 32)
 LIGHTNING_MAX_SATS_AMOUNT=500000  # tope de sats por orden Lightning (0/ausente = sin límite)
 MAX_ROUTING_FEE=0.2               # porcentaje sobre el monto pagado que cubre el routing fee del payout (0.2 = 0.2%)
+LIGHTNING_MAX_PATHS=16            # fragmentos máximos del pago multiparte (MPP); 1 lo desactiva
+LIGHTNING_PAYMENT_TIMEOUT_MS=120000 # tiempo máximo para completar el pago Lightning (2 min)
 ```
 
 El bot valida al arrancar que las variables anteriores estén definidas y sale con error si falta alguna. La comisión del bot es fija (**0,6%** para cualquier monto, dividida 50/50 entre ambas contrapartes) y se define con `BOT_FEE_PERCENT` en `src/config/fees.ts`. El mínimo por orden es 100.000 sats on-chain y 1.000 sats Lightning (`ONCHAIN_MIN_SATS` / `MIN_SATS` en `src/utils/price.ts`).

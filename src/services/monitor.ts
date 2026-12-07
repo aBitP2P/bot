@@ -9,7 +9,11 @@ import {
   type UserRecord,
 } from "../types.js";
 import { getUser } from "../db/users.js";
-import { getOrder, tryTransitionOrderStatus } from "../db/orders.js";
+import {
+  deleteStaleCancelledOrders,
+  getOrder,
+  tryTransitionOrderStatus,
+} from "../db/orders.js";
 import { escapeMarkdown } from "../utils/format.js";
 import { republishOrderSilently } from "../handlers/orderHandler.js";
 import { getParties } from "../utils/order.js";
@@ -25,7 +29,18 @@ const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const POLL_INTERVAL_MS = 20_000;
+const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 const MAX_ESCROW_UTXOS = 2;
+
+function readPositiveIntEnv(name: string, fallback: number): number {
+  const value = Number(process.env[name]);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
+}
+
+const CANCELLED_ORDER_RETENTION_DAYS = readPositiveIntEnv(
+  "CANCELLED_ORDER_RETENTION_DAYS",
+  14,
+);
 const DISAPPEARANCE_CONFIRMATION_POLLS = 3;
 const notifiedPartial = new Set<string>();
 const notifiedTooManyUtxos = new Set<string>();
@@ -511,6 +526,29 @@ async function alertOverfunding(
       `_Nota: El exceso será enviado a la billetera de comisiones del bot al finalizar la orden (ejecución de /release). Contacte al usuario para coordinar el reembolso._`,
     { parse_mode: "Markdown" },
   );
+}
+
+export function startCancelledOrdersCleanup() {
+  const retentionMs = CANCELLED_ORDER_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+
+  const cleanup = async () => {
+    try {
+      const deleted = await deleteStaleCancelledOrders(
+        Date.now() - retentionMs,
+      );
+      if (deleted > 0) {
+        console.log(
+          `[cleanup] ${deleted} orden(es) cancelada(s) sin datos relevantes eliminadas.`,
+        );
+      }
+    } catch (err) {
+      console.error("Error en limpieza de órdenes canceladas:", err);
+    }
+  };
+
+  // Se ejecuta al arrancar para no esperar hasta una hora tras un reinicio.
+  void cleanup();
+  runEvery(CLEANUP_INTERVAL_MS, cleanup);
 }
 
 export function startOrderTimeoutsMonitor(bot: Bot) {

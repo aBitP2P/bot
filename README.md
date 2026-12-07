@@ -133,7 +133,10 @@ MAX_ROUTING_FEE=0.2               # porcentaje sobre el monto pagado que cubre e
 LIGHTNING_MAX_PATHS=16            # fragmentos máximos del pago multiparte (MPP); 1 lo desactiva
 LIGHTNING_PAYMENT_TIMEOUT_MS=180000 # tiempo máximo para completar el pago Lightning (3 min)
 TELEGRAM_HANDLER_TIMEOUT_MS=240000  # opcional; por defecto LIGHTNING_PAYMENT_TIMEOUT_MS + 60 s
+CANCELLED_ORDER_RETENTION_DAYS=14   # opcional; retención de órdenes CANCELLED sin datos relevantes
 ```
+
+Las órdenes `CANCELLED` se limpian automáticamente cada hora. Solo se eliminan las que superan `CANCELLED_ORDER_RETENTION_DAYS` y **no** tienen datos financieros ni de trazabilidad: escrow, hold invoice, payout, direcciones, comisiones bloqueadas o disputa. Las cancelaciones con cualquiera de esos datos se conservan indefinidamente.
 
 El bot valida al arrancar que las variables anteriores estén definidas y sale con error si falta alguna. La comisión del bot es fija (**0,6%** para cualquier monto, dividida 50/50 entre ambas contrapartes) y se define con `BOT_FEE_PERCENT` en `src/config/fees.ts`. El mínimo por orden es 100.000 sats on-chain y 1.000 sats Lightning (`ONCHAIN_MIN_SATS` / `MIN_SATS` en `src/utils/price.ts`).
 

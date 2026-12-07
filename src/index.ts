@@ -3,6 +3,7 @@ import { Telegraf, session } from "telegraf";
 import { type BotContext, type SessionData } from "./types.js";
 import {
   resumeHoldInvoiceWatches,
+  startCancelledOrdersCleanup,
   startEscrowMonitor,
   startOrderTimeoutsMonitor,
 } from "./services/monitor.js";
@@ -82,6 +83,7 @@ bot.catch((err, ctx) => {
 
 startEscrowMonitor(bot);
 startOrderTimeoutsMonitor(bot);
+startCancelledOrdersCleanup();
 testLndConnection();
 resumeHoldInvoiceWatches(bot).catch((err) =>
   console.error("Error al reanudar los hold invoice:", err),

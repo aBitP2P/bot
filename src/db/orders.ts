@@ -4,13 +4,16 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lte,
   ne,
+  notExists,
   notInArray,
   or,
+  sql,
   type SQL,
 } from "drizzle-orm";
 import { db } from "./index.js";
-import { orders } from "./schema.js";
+import { orderRatings, orders } from "./schema.js";
 import { getUser } from "./users.js";
 import { publishOrderStatus } from "../services/nostrPublisher.js";
 import type { ResultSetHeader } from "mysql2";
@@ -96,6 +99,47 @@ export async function getOrdersCreatedBy(userId: number) {
         notInArray(orders.status, TERMINAL_STATUSES),
       ),
     );
+}
+
+export async function deleteStaleCancelledOrders(
+  updatedBefore: number,
+): Promise<number> {
+  const [result] = (await db
+    .delete(orders)
+    .where(
+      and(
+        eq(orders.status, OrderStatus.Cancelled),
+        lte(orders.updatedAt, updatedBefore),
+        isNull(orders.buyerAddress),
+        isNull(orders.refundAddress),
+        isNull(orders.cancelRequestedBy),
+        isNull(orders.disputeAdminId),
+        isNull(orders.disputeResolution),
+        isNull(orders.buyerXpub),
+        isNull(orders.sellerXpub),
+        isNull(orders.feeIndex),
+        isNull(orders.escrowAddress),
+        isNull(orders.witnessScript),
+        isNull(orders.payoutTxid),
+        isNull(orders.externalPsbt),
+        isNull(orders.holdInvoiceHash),
+        isNull(orders.holdInvoiceRequest),
+        isNull(orders.holdInvoicePreimageEncrypted),
+        isNull(orders.holdSettledAt),
+        isNull(orders.payoutInvoice),
+        isNull(orders.payoutPaymentHash),
+        isNull(orders.payoutRequestResolved),
+        isNull(orders.fiatAmountLocked),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(orderRatings)
+            .where(eq(orderRatings.orderId, orders.id)),
+        ),
+      ),
+    )) as unknown as [ResultSetHeader];
+
+  return result.affectedRows;
 }
 
 /**

@@ -22,6 +22,7 @@ export async function publishOrderToChannel(
   telegram: Telegram,
   order: PublishableOrder,
   creator: UserRecord,
+  publishNostr = true,
 ): Promise<number> {
   const dict = getUserDict(creator.language);
   const isSell = order.type === "SELL";
@@ -55,7 +56,7 @@ export async function publishOrderToChannel(
 
   await setChannelMessageId(order.id, sentMsg.message_id);
 
-  const fullOrder = await getOrder(order.id);
+  const fullOrder = publishNostr ? await getOrder(order.id) : null;
   if (fullOrder) {
     void publishOrderStatus(fullOrder, creator).catch((error) => {
       console.error(

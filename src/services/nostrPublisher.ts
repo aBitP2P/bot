@@ -21,9 +21,9 @@ export type Nip69OrderStatus =
 
 const STATUS_MAP: Record<string, Nip69OrderStatus> = {
   [OrderStatus.Pending]: "pending",
-  [OrderStatus.WaitingTakerConfirmation]: "pending",
-  [OrderStatus.WaitingMakerConfirmation]: "pending",
-  [OrderStatus.WaitingEscrow]: "pending",
+  [OrderStatus.WaitingTakerConfirmation]: "in-progress",
+  [OrderStatus.WaitingMakerConfirmation]: "in-progress",
+  [OrderStatus.WaitingEscrow]: "in-progress",
 
   [OrderStatus.Unconfirmed]: "in-progress",
   [OrderStatus.Active]: "in-progress",
@@ -66,6 +66,14 @@ export function getNostrPublisherIdentity(): {
 
 export function toNip69Status(status: string): Nip69OrderStatus {
   return STATUS_MAP[status] ?? "canceled";
+}
+
+export function shouldPublishNip69Transition(
+  fromStatuses: string[],
+  toStatus: string,
+): boolean {
+  const target = toNip69Status(toStatus);
+  return fromStatuses.every((status) => toNip69Status(status) !== target);
 }
 
 export function buildNip69OrderEvent(

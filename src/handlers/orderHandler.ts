@@ -11,6 +11,7 @@ import { initializeEscrow } from "./escrowHandler.js";
 import {
   getOrder,
   getUserOrders,
+  publishOrderStatusById,
   setFiatAmountLocked,
   setTakerAndAmount,
   tryTransitionOrderStatus,
@@ -36,6 +37,7 @@ import { getBuyerNetSats } from "../config/fees.js";
 export async function resetOrderToPendingSilently(
   orderId: string,
   allowedFromStatuses: string[] = [OrderStatus.WaitingTakerConfirmation],
+  options: { publishNostr?: boolean } = {},
 ) {
   return tryTransitionOrderStatus(
     orderId,
@@ -58,6 +60,7 @@ export async function resetOrderToPendingSilently(
       amountSats: 0,
       createdAt: Date.now(),
     },
+    options,
   );
 }
 
@@ -79,7 +82,7 @@ export async function republishOrderSilently(
   const orderCreator = await getUser(order.creatorId);
   if (!orderCreator) return false;
 
-  await publishOrderToChannel(bot.telegram, order, orderCreator);
+  await publishOrderToChannel(bot.telegram, order, orderCreator, false);
   return true;
 }
 
@@ -122,7 +125,7 @@ export async function handleOrderCancelledRepublish(
   const order = await getOrder(orderId);
   const orderCreator = (await getUser(order!.creatorId))!;
 
-  await publishOrderToChannel(ctx.telegram, order!, orderCreator);
+  await publishOrderToChannel(ctx.telegram, order!, orderCreator, false);
   return true;
 }
 
@@ -167,6 +170,7 @@ export async function handleTakeOrder(ctx: CallbackContext, orderId: string) {
     [OrderStatus.Pending],
     OrderStatus.WaitingTakerConfirmation,
     { takerId },
+    { publishNostr: false },
   );
   if (!didTake) return ctx.answerCbQuery(dict.orderTaken, { show_alert: true });
 
@@ -196,7 +200,11 @@ export async function handleTakeOrder(ctx: CallbackContext, orderId: string) {
     // Si el usuario nunca abrió el chat con el bot, Telegram rechaza el
     // mensaje privado. Devolvemos la orden a PENDING sin borrar ni
     // republicar el mensaje original, que sigue siendo válido.
-    await resetOrderToPendingSilently(orderId);
+    await resetOrderToPendingSilently(
+      orderId,
+      [OrderStatus.WaitingTakerConfirmation],
+      { publishNostr: false },
+    );
     return ctx.answerCbQuery(stripMarkdown(dict.mustStartBotFirst), {
       show_alert: true,
     });
@@ -204,6 +212,12 @@ export async function handleTakeOrder(ctx: CallbackContext, orderId: string) {
 
   await safeDeleteMsg(ctx);
   await ctx.answerCbQuery();
+  void publishOrderStatusById(orderId).catch((error) => {
+    console.error(
+      `[nostr] No se pudo publicar el estado de la orden ${orderId}:`,
+      error,
+    );
+  });
 }
 
 export async function handleTakerConfirm(ctx: BotContext, orderId: string) {

@@ -51,6 +51,8 @@ export default {
   // ─────────────────────────── Config & Profile ───────────────────────────
   telegramUsernameRequired:
     "❌ *Username required*\n\nYou need to set up a Telegram @username to interact with this bot. Go to *Settings > Username*, set it up, and try again.",
+  mustStartBotFirst:
+    "❌ *Start the bot first*\n\nOpen a private chat with the bot and press /start so it can send you messages. Then try again.",
   setYourPersonalPassword:
     "❌ You must first set your password with /setpass to take or create orders.",
   onChainRequiresPassword:

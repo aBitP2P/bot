@@ -52,6 +52,8 @@ export default {
   // ─────────────────────────── Configuração e Perfil ───────────────────────────
   telegramUsernameRequired:
     "❌ *Nome de usuário obrigatório*\n\nVocê precisa configurar um @username do Telegram para interagir com este bot. Acesse *Configurações > Nome de usuário*, configure-o e tente novamente.",
+  mustStartBotFirst:
+    "❌ *Inicie o bot primeiro*\n\nAbra um chat privado com o bot e pressione /start para que ele possa enviar mensagens. Depois tente novamente.",
   setYourPersonalPassword:
     "❌ Primeiro, você precisa definir sua senha usando /setpass para poder aceitar ou criar ordens.",
   onChainRequiresPassword:

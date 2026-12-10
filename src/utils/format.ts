@@ -2,6 +2,10 @@ export function escapeMarkdown(text: string): string {
   return text.replace(/[\\_*`\[]/g, "\\$&");
 }
 
+export function stripMarkdown(text: string): string {
+  return text.replace(/[*_`]/g, "");
+}
+
 export function makeStarString(stars: number): string {
   return "⭐".repeat(Math.max(0, Math.floor(stars)));
 }

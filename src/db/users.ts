@@ -11,10 +11,14 @@ export async function getUser(telegramId: number) {
   return result[0];
 }
 
-export async function ensureUser(telegramId: number, username: string) {
+export async function ensureUser(
+  telegramId: number,
+  username: string,
+  language = "es",
+) {
   await db
     .insert(users)
-    .values({ telegramId, language: "es", username })
+    .values({ telegramId, language, username })
     .onDuplicateKeyUpdate({
       set: { username: sql`VALUES(username)` },
     });

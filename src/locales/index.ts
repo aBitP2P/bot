@@ -37,8 +37,18 @@ export function t(lang: Language, key: TranslationKey): string {
   return value;
 }
 
+/**
+ * Normaliza un language_code de Telegram (p. ej. "es-ES", "pt_BR", "en-US")
+ * al idioma soportado por el bot. Si no se reconoce, cae en español.
+ */
+export function normalizeLanguage(languageCode?: string | null): Language {
+  const base = languageCode?.trim().toLowerCase().split(/[-_]/)[0];
+  if (base && Object.hasOwn(dictionaries, base)) return base as Language;
+  return "es";
+}
+
 export function getUserDict(languageCode?: string | null) {
-  return dictionaries[(languageCode as Language) || "es"];
+  return dictionaries[normalizeLanguage(languageCode)];
 }
 
 export { dictionaries };

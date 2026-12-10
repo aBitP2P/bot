@@ -1,6 +1,7 @@
 import { ensureUser } from "../db/users.js";
-import { dictionaries, getUserDict } from "../locales/index.js";
+import { getUserDict, normalizeLanguage } from "../locales/index.js";
 import { type BotContext } from "../types.js";
+import { stripMarkdown } from "../utils/format.js";
 
 export const userMiddleware = async (
   ctx: BotContext,
@@ -21,10 +22,14 @@ export const userMiddleware = async (
       return;
   }
 
+  // Para usuarios sin registro usamos el idioma configurado en Telegram
+  // (`message.from.language_code` / `callback_query.from.language_code`).
+  const telegramLanguage = ctx.from.language_code;
+
   if (!ctx.from.username) {
-    const message = dictionaries["en"].telegramUsernameRequired;
+    const message = getUserDict(telegramLanguage).telegramUsernameRequired;
     if (ctx.callbackQuery) {
-      await ctx.answerCbQuery(message.replace(/[*_`]/g, ""), {
+      await ctx.answerCbQuery(stripMarkdown(message), {
         show_alert: true,
       });
     } else if (ctx.chat && ctx.chat.type === "private") {
@@ -35,7 +40,11 @@ export const userMiddleware = async (
 
   const userId = ctx.from.id;
 
-  const userRecord = await ensureUser(userId, ctx.from.username!);
+  const userRecord = await ensureUser(
+    userId,
+    ctx.from.username!,
+    normalizeLanguage(telegramLanguage),
+  );
 
   if (userRecord) {
     ctx.user = userRecord;

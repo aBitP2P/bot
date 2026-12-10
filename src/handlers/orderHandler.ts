@@ -6,7 +6,6 @@ import {
 } from "../types.js";
 import { getUser } from "../db/users.js";
 import { type Language, getUserDict, t } from "../locales/index.js";
-import { Telegraf } from "telegraf";
 import { publishOrderToChannel } from "../services/orderPublisher.js";
 import { initializeEscrow } from "./escrowHandler.js";
 import {
@@ -21,7 +20,12 @@ import {
   buildTakerConfirmKeyboard,
 } from "../shared/keyboards.js";
 import { getRateInfoFor } from "../utils/price.js";
-import { escapeMarkdown, formatFiatAmount, makeStarString } from "../utils/format.js";
+import {
+  escapeMarkdown,
+  formatFiatAmount,
+  makeStarString,
+  stripMarkdown,
+} from "../utils/format.js";
 import { notifyUser, safeDeleteMsg } from "../utils/telegram.js";
 import {
   OrderStatus,
@@ -29,12 +33,11 @@ import {
   getSettlementMethodLabel,
 } from "../shared/constants.js";
 import { getBuyerNetSats } from "../config/fees.js";
-export async function republishOrderSilently(
-  bot: Telegraf<BotContext>,
+export async function resetOrderToPendingSilently(
   orderId: string,
   allowedFromStatuses: string[] = [OrderStatus.WaitingTakerConfirmation],
 ) {
-  const didReset = await tryTransitionOrderStatus(
+  return tryTransitionOrderStatus(
     orderId,
     allowedFromStatuses,
     OrderStatus.Pending,
@@ -55,6 +58,17 @@ export async function republishOrderSilently(
       amountSats: 0,
       createdAt: Date.now(),
     },
+  );
+}
+
+export async function republishOrderSilently(
+  bot: Pick<BotContext, "telegram">,
+  orderId: string,
+  allowedFromStatuses: string[] = [OrderStatus.WaitingTakerConfirmation],
+) {
+  const didReset = await resetOrderToPendingSilently(
+    orderId,
+    allowedFromStatuses,
   );
 
   if (!didReset) return false;
@@ -125,9 +139,17 @@ export async function handleTakeOrder(ctx: CallbackContext, orderId: string) {
     return ctx.answerCbQuery(dict.cantTakeOwnOrder, { show_alert: true });
 
   if (order.settlementMethod === SettlementMethodType.OnChain && !user?.xpub) {
-    await ctx.telegram.sendMessage(takerId, dict.onChainTakeRequiresPassword, {
-      parse_mode: "Markdown",
-    });
+    try {
+      await ctx.telegram.sendMessage(takerId, dict.onChainTakeRequiresPassword, {
+        parse_mode: "Markdown",
+      });
+    } catch {
+      // El usuario nunca inició el bot (o lo bloqueó), así que no podemos
+      // enviarle un mensaje privado. Se lo indicamos en el propio callback.
+      return ctx.answerCbQuery(stripMarkdown(dict.mustStartBotFirst), {
+        show_alert: true,
+      });
+    }
     return ctx.answerCbQuery();
   }
 
@@ -153,24 +175,35 @@ export async function handleTakeOrder(ctx: CallbackContext, orderId: string) {
       ? t(ctx.user.language as Language, "actionBuy")
       : t(ctx.user.language as Language, "actionSell");
 
-  await safeDeleteMsg(ctx);
+  try {
+    await ctx.telegram.sendMessage(
+      takerId,
+      dict.takerAskConfirm({
+        type: typeText,
+        fiat: order.fiatCode,
+        amount: formatFiatAmount(order.amountFiat),
+        margin: order.margin,
+        method: escapeMarkdown(order.paymentMethod),
+        network: getSettlementMethodLabel(order.settlementMethod),
+        id: order.id,
+      }),
+      {
+        parse_mode: "Markdown",
+        ...buildTakerConfirmKeyboard(dict.btnYes, dict.btnNo, order.id),
+      },
+    );
+  } catch {
+    // Si el usuario nunca abrió el chat con el bot, Telegram rechaza el
+    // mensaje privado. Devolvemos la orden a PENDING sin borrar ni
+    // republicar el mensaje original, que sigue siendo válido.
+    await resetOrderToPendingSilently(orderId);
+    return ctx.answerCbQuery(stripMarkdown(dict.mustStartBotFirst), {
+      show_alert: true,
+    });
+  }
 
-  await ctx.telegram.sendMessage(
-    takerId,
-    dict.takerAskConfirm({
-      type: typeText,
-      fiat: order.fiatCode,
-      amount: formatFiatAmount(order.amountFiat),
-      margin: order.margin,
-      method: escapeMarkdown(order.paymentMethod),
-      network: getSettlementMethodLabel(order.settlementMethod),
-      id: order.id,
-    }),
-    {
-      parse_mode: "Markdown",
-      ...buildTakerConfirmKeyboard(dict.btnYes, dict.btnNo, order.id),
-    },
-  );
+  await safeDeleteMsg(ctx);
+  await ctx.answerCbQuery();
 }
 
 export async function handleTakerConfirm(ctx: BotContext, orderId: string) {

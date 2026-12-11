@@ -399,6 +399,8 @@ export default {
       : "A taxa econômica é suficiente para que a transação seja confirmada nas próximas horas sem pagar a mais."),
   couldNotFetchFees:
     "❌ Não foi possível obter as taxas atuais. Tente novamente mais tarde.",
+  failedToFetchEscrow:
+    "❌ Não foi possível verificar o estado do escrow na rede. A ordem não foi cancelada; tente novamente em alguns minutos.",
   customFeeChanged: (newFee: number) =>
     `✅ A taxa da rede foi definida para ${newFee} sats/vB`,
   resetFeeButton: "♻️ Voltar ao padrão (Econômica)",

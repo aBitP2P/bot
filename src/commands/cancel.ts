@@ -79,7 +79,8 @@ export async function handleOrderCancelFromCommand(
       }
       if (order.escrowAddress) {
         const funding = await checkEscrowFunding(order.escrowAddress);
-        if (funding && funding.totalFundedSats > 0) {
+        if (!funding) return ctx.reply(dict.failedToFetchEscrow);
+        if (funding.totalFundedSats > 0) {
           const expectedSats = getSellerDepositSats(order.amountSats);
 
           if (funding.totalFundedSats < expectedSats) {

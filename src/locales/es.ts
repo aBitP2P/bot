@@ -399,6 +399,8 @@ export default {
     `✅ La comisión de red ha sido establecida a ${newFee} sats/vB`,
   couldNotFetchFees:
     "❌ No se ha podido conseguir las fees actuales, inténtalo de nuevo más tarde.",
+  failedToFetchEscrow:
+    "❌ No se pudo verificar el estado del escrow en la red. La orden no fue cancelada; inténtalo de nuevo en unos minutos.",
   resetFeeButton: "♻️ Volver por defecto (Económica)",
   feeResetSuccess:
     "✅ Tu tarifa ha vuelto a la configuración económica por defecto.",

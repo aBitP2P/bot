@@ -396,6 +396,8 @@ export default {
       ? "You are using your custom network fee instead of the economy one. You can update it anytime with /setfee."
       : "The economy fee is sufficient for the transaction to confirm in the next few hours without overpaying."),
   couldNotFetchFees: "❌ Could not fetch actual fees, try again later.",
+  failedToFetchEscrow:
+    "❌ Could not verify the escrow status on the network. The order was not cancelled; please try again in a few minutes.",
   customFeeChanged: (newFee: number) =>
     `✅ The network fee has been set to ${newFee} sats/vB`,
   resetFeeButton: "♻️ Return to default (Economy)",

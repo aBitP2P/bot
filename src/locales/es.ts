@@ -25,7 +25,7 @@ export default {
     `/dispute — Abrir disputa con moderación\n` +
     `_Ej: /release ab12cd-34ef56_\n\n` +
     `⚙️ *Cuenta y Sistema*\n` +
-    `/setpass — Encripta tu perfil a partir de una contraseña\n` +
+    `/setpass — Contraseña para operar con órdenes On-chain\n` +
     `/setlang — Cambia de idioma\n` +
     "/fees - Revisa como están las comisiones para tus órdenes \n" +
     "/setfee - Establece la comisión de red que se usará\n" +
@@ -54,14 +54,15 @@ export default {
   mustStartBotFirst:
     "❌ *Primero inicia el bot*\n\nAbre un chat privado con el bot y pulsa /start para que pueda enviarte mensajes. Después vuelve a intentarlo.",
   setYourPersonalPassword:
-    "❌ Primero debes de establecer tu contraseña con /setpass para poder tomar o crear órdenes.",
+    "❌ Para tomar o crear órdenes *On-chain* primero debes establecer tu contraseña con /setpass.\n\n_Las órdenes Lightning no requieren contraseña._",
   onChainRequiresPassword:
     "🔐 *Necesitas crear una contraseña para usar órdenes On-chain.*\n\nSe canceló la creación de la orden. Configura tu contraseña con /setpass y vuelve a intentar crear la orden con /buy o /sell.\n\n_Las órdenes Lightning no requieren contraseña._",
   onChainTakeRequiresPassword:
     "🔐 *Necesitas crear una contraseña para tomar órdenes On-chain.*\n\nConfigura tu contraseña con /setpass y vuelve a intentar tomar la orden.\n\n_Las órdenes Lightning no requieren contraseña._",
   promptPassword:
-    `*⚠️ Se generará unas 12 palabras ligadas a tu usuario, la contraseña SERÁ NECESARIA para reclamar las órdenes.*\n` +
-    `*Asegúrate de que la contraseña sea segura* y guardala en un lugar seguro.\n\n` +
+    `🔐 *Contraseña exclusiva para órdenes On-chain*\n\n` +
+    `Esta contraseña cifra las 12 palabras de tu billetera y solo se usará para firmar y reclamar órdenes On-chain. *Las órdenes Lightning no requieren contraseña.*\n\n` +
+    `⚠️ Se generarán 12 palabras ligadas a tu usuario. *Asegúrate de que la contraseña sea segura* y guárdala en un lugar seguro.\n\n` +
     "🔑 *Por favor, escribe tu contraseña para configurar tu usuario:*",
   unsafePassword:
     "⚠️ *Contraseña insegura.* Debe tener al menos *8 caracteres*. Por favor, envía una contraseña más fuerte:",
@@ -69,13 +70,13 @@ export default {
   passwordsDoNotMatch:
     "❌ Las contraseñas no coinciden. Inténtalo de nuevo con /setpass",
   passwordAlreadySet: "❌ Ya tienes una contraseña establecida previamente.",
-  passwordSetSuccess: `✅ *Contraseña configurada con éxito.* Perfil encriptado y listo para usar.`,
+  passwordSetSuccess: `✅ *Contraseña configurada con éxito.* Tu billetera está lista para operar con órdenes *On-chain*.\n\n_Las órdenes Lightning no requieren contraseña._`,
   pleaseSaveMnemonic: (mnemonic: string) =>
     "A continuación se muestran tus 12 palabras 👇 ```\n" +
     mnemonic +
     "```" +
     "\n\n" +
-    "⚠️ Borra este mensaje una vez hayas guardado tus 12 palabras de forma segura. *Ten en cuenta que solo servirá para firmar transacciones, NO deberías de guardar esta billetera para guardar fondos.*",
+    "⚠️ Borra este mensaje una vez hayas guardado tus 12 palabras de forma segura. *Ten en cuenta que solo servirá para firmar transacciones; NO deberías usarla para guardar fondos.*",
   invalidLanguage: "❌ Idioma inválido.",
   selectLanguage: "👇 Selecciona tu idioma preferido",
   languageUpdateSuccess: "✅ Idioma actualizado correctamente.",

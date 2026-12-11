@@ -25,7 +25,7 @@ export default {
     `/dispute — Open dispute with moderation\n` +
     `_Ex: /release ab12cd-34ef56_\n\n` +
     `⚙️ *Account and System*\n` +
-    `/setpass — Encrypt your profile with a password\n` +
+    `/setpass — Password to use On-chain orders\n` +
     `/setlang — Switch language\n` +
     "/fees - Check the fees applied for your orders \n" +
     "/setfee - Sets the network fee to be used\n" +
@@ -54,14 +54,15 @@ export default {
   mustStartBotFirst:
     "❌ *Start the bot first*\n\nOpen a private chat with the bot and press /start so it can send you messages. Then try again.",
   setYourPersonalPassword:
-    "❌ You must first set your password with /setpass to take or create orders.",
+    "❌ To take or create *On-chain* orders you must first set your password with /setpass.\n\n_Lightning orders do not require a password._",
   onChainRequiresPassword:
     "🔐 *You need to create a password to use On-chain orders.*\n\nThe order creation was cancelled. Set your password with /setpass and try creating the order again with /buy or /sell.\n\n_Lightning orders do not require a password._",
   onChainTakeRequiresPassword:
     "🔐 *You need to create a password to take On-chain orders.*\n\nSet your password with /setpass and try taking the order again.\n\n_Lightning orders do not require a password._",
   promptPassword:
-    `*⚠️ A 12-word recovery phrase linked to your account will be generated; your password WILL BE REQUIRED to claim orders.*\n` +
-    `*Make sure your password is strong* and keep it in a safe place.\n\n` +
+    `🔐 *Password exclusive to On-chain orders*\n\n` +
+    `This password encrypts the 12 words of your wallet and will only be used to sign and claim On-chain orders. *Lightning orders do not require a password.*\n\n` +
+    `⚠️ A 12-word recovery phrase linked to your account will be generated. *Make sure your password is strong* and keep it in a safe place.\n\n` +
     "🔑 *Please enter your password to set up your account:*",
   unsafePassword:
     "⚠️ *Unsafe password.* It must be at least *8 characters* long. Please send a stronger password:",
@@ -69,8 +70,8 @@ export default {
   passwordsDoNotMatch: "❌ Passwords don't match. Try again with /setpass",
   passwordAlreadySet: "❌ You already have a previously set password.",
   passwordSetSuccess:
-    `✅ *Password configured successfully.* Profile encrypted and ready to use.\n\n` +
-    "_Keep in mind that it is only for bot usage. The funds you buy will be sent to any address you desire at the moment, the bot does not directly custody the funds at any time._",
+    `✅ *Password configured successfully.* Your wallet is ready to operate with *On-chain* orders.\n\n` +
+    "_This password is only used to sign and claim On-chain orders; Lightning orders do not require it. The funds you buy are sent to any address you choose, and the bot never directly custodies your funds._",
   pleaseSaveMnemonic: (mnemonic: string) =>
     "Below are your 12 words 👇 ```\n" +
     mnemonic +

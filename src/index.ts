@@ -58,18 +58,16 @@ bot.start(async (ctx) => {
   const text =
     `🤖 *¡Bienvenido a aBitP2P! / Welcome to aBitP2P!*\n\n` +
     `🇪🇸 *ESPAÑOL*\n` +
-    `⚠️ *Paso 1:* Usa /setpass para configurar tu contraseña y activar tu cuenta.\n` +
-    `🌍 *Idioma:* Usa /setlang para cambiar a inglés (u otro idioma).\n` +
-    `📚 *Ayuda:* Usa /help para ver los comandos.\n` +
-    `📢 *Comunidad:* Chat general ${Strings.GeneralChatTag} | Órdenes ${Strings.OrderChannelTag}\n` +
-    `⚡️ *Nota:* Estamos en fase inicial. ¡Publica tus ofertas y ayúdanos a crear liquidez!\n\n` +
+    `1️⃣ Crea tu orden con /buy o /sell y elige *Lightning* u *On-chain*.\n` +
+    `2️⃣ ¿Vas a operar *On-chain*? Configura primero tu contraseña con /setpass. Las órdenes Lightning no la necesitan.\n` +
+    `3️⃣ Revisa los comandos con /help y cambia el idioma con /setlang.\n\n` +
+    `📢 *Comunidad:* Chat general ${Strings.GeneralChatTag} | Órdenes ${Strings.OrderChannelTag}\n\n` +
     `➖ ➖ ➖ ➖ ➖ ➖ ➖\n\n` +
     `🇬🇧 *ENGLISH*\n` +
-    `⚠️ *Step 1:* Use /setpass to set your password and activate your account.\n` +
-    `🌍 *Language:* Use /setlang to change the bot's language.\n` +
-    `📚 *Help:* Use /help to see all commands.\n` +
-    `📢 *Community:* General chat ${Strings.GeneralChatTag} | Orders ${Strings.OrderChannelTag}\n` +
-    `⚡️ *Note:* We are in early stages. Place your offers to help us build liquidity!`;
+    `1️⃣ Create your order with /buy or /sell and choose *Lightning* or *On-chain*.\n` +
+    `2️⃣ Trading *On-chain*? Set your password first with /setpass. Lightning orders do not need it.\n` +
+    `3️⃣ Check all commands with /help and change the language with /setlang.\n\n` +
+    `📢 *Community:* General chat ${Strings.GeneralChatTag} | Orders ${Strings.OrderChannelTag}`;
 
   await ctx.reply(text, { parse_mode: "Markdown" });
 });

@@ -26,7 +26,7 @@ export default {
     `/dispute — Abrir uma disputa com a moderação\n` +
     `_Ex.: /release ab12cd-34ef56_\n\n` +
     `⚙️ *Conta e Sistema*\n` +
-    `/setpass — Criptografar seu perfil usando uma senha\n` +
+    `/setpass — Senha para operar com ordens On-chain\n` +
     `/setlang — Alterar idioma\n` +
     "/fees - Verificar as taxas das suas ordens \n" +
     "/setfee - Define a taxa de rede que será usada\n" +
@@ -55,14 +55,15 @@ export default {
   mustStartBotFirst:
     "❌ *Inicie o bot primeiro*\n\nAbra um chat privado com o bot e pressione /start para que ele possa enviar mensagens. Depois tente novamente.",
   setYourPersonalPassword:
-    "❌ Primeiro, você precisa definir sua senha usando /setpass para poder aceitar ou criar ordens.",
+    "❌ Para aceitar ou criar ordens *On-chain*, primeiro você precisa definir sua senha com /setpass.\n\n_Ordens Lightning não exigem senha._",
   onChainRequiresPassword:
     "🔐 *Você precisa criar uma senha para usar ordens On-chain.*\n\nA criação da ordem foi cancelada. Defina sua senha com /setpass e tente criar a ordem novamente com /buy ou /sell.\n\n_Ordens Lightning não exigem senha._",
   onChainTakeRequiresPassword:
     "🔐 *Você precisa criar uma senha para aceitar ordens On-chain.*\n\nDefina sua senha com /setpass e tente aceitar a ordem novamente.\n\n_Ordens Lightning não exigem senha._",
   promptPassword:
-    `*⚠️ Será gerada uma frase de 12 palavras vinculada ao seu usuário; a senha SERÁ NECESSÁRIA para resgatar as ordens.*\n` +
-    `*Certifique-se de que a senha seja segura* e guarde-a em um lugar seguro.\n\n` +
+    `🔐 *Senha exclusiva para ordens On-chain*\n\n` +
+    `Esta senha criptografa as 12 palavras da sua carteira e será usada apenas para assinar e resgatar ordens On-chain. *Ordens Lightning não exigem senha.*\n\n` +
+    `⚠️ Será gerada uma frase de 12 palavras vinculada ao seu usuário. *Certifique-se de que a senha seja segura* e guarde-a em um lugar seguro.\n\n` +
     "🔑 *Por favor, digite sua senha para configurar seu usuário:*",
   unsafePassword:
     "⚠️ *Senha insegura.* Ela deve ter pelo menos *8 caracteres*. Por favor, envie uma senha mais forte:",
@@ -71,8 +72,8 @@ export default {
     "❌ As senhas não coincidem. Tente novamente com /setpass",
   passwordAlreadySet: "❌ Você já possui uma senha definida.",
   passwordSetSuccess:
-    `✅ *Senha configurada com sucesso.* Perfil criptografado e pronto para uso.\n\n` +
-    "_Lembre-se de que ela serve apenas para o uso do bot. Os fundos que você comprar serão enviados para qualquer endereço que desejar no momento da operação. O bot nunca mantém a custódia direta dos seus fundos._",
+    `✅ *Senha configurada com sucesso.* Sua carteira está pronta para operar com ordens *On-chain*.\n\n` +
+    "_Esta senha é usada apenas para assinar e resgatar ordens On-chain; ordens Lightning não exigem senha. Os fundos que você comprar serão enviados para qualquer endereço que desejar, e o bot nunca mantém a custódia direta dos seus fundos._",
   pleaseSaveMnemonic: (mnemonic: string) =>
     "Abaixo estão suas 12 palavras 👇 ```\n" +
     mnemonic +

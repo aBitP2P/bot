@@ -471,16 +471,16 @@ export default {
     userXpub: string;
     userFingerprint: string;
   }) =>
-    `🔐 *Respaldo de Escrow — Orden* \`${data.orderId}\`\n\n` +
-    `📍 *Dirección Escrow:*\n\`${data.escrowAddress}\`\n\n` +
-    `🔢 *Índice de derivación:* \`/0/${data.escrowIndex}\`\n\n` +
-    `🔑 *Tu xpub:*\n\`${data.userXpub}\`\n\n` +
-    `🆔 *Tu fingerprint:* \`${data.userFingerprint}\`\n\n` +
-    `🧬 *Output Descriptor:*\n` +
+    `*Respaldo de escrow — Orden* \`${data.orderId}\`\n\n` +
+    `*Dirección del escrow:*\n\`${data.escrowAddress}\`\n\n` +
+    `*Ruta de la clave:* \`/0/${data.escrowIndex}/0/0\`\n\n` +
+    `*Xpub de este escrow:*\n\`${data.userXpub}\`\n\n` +
+    `*Fingerprint:* \`${data.userFingerprint}\`\n\n` +
+    `*Output descriptor:*\n` +
     "```\n" +
     `${data.descriptor}\n` +
     "```\n\n" +
-    `⚠️ *Nota:* Guarda este respaldo junto con tus 12 palabras. Con ambos podrás importar la bóveda multifirma y firmar desde una billetera externa si fuera necesario, o si así deseas hacerlo.`,
+    `*Nota:* guarda este respaldo junto con tus 12 palabras. Con ambos podrás importar la bóveda multifirma y firmar desde una billetera externa si fuera necesario.`,
 
   // ─────────────────────────── Claim & Refund ───────────────────────────
   selectClaimableOrder:

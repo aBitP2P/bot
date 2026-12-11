@@ -44,30 +44,37 @@ export function getBotMultisigXpub(): { xpub: string; fingerprint: string } {
   };
 }
 
+function deriveEscrowKeyNode(node: BIP32Interface, derivationIndex: number): BIP32Interface {
+  return node.derive(0).derive(derivationIndex).derive(0).derive(0);
+}
+
 export function deriveBotEscrowKeypair(derivationIndex: number) {
   const accountNode = getMasterBotNode();
-  const child = accountNode.derive(0).derive(derivationIndex);
+  const child = deriveEscrowKeyNode(accountNode, derivationIndex);
   if (!child.privateKey) throw new Error("No se pudo derivar la clave privada del bot.");
   return ECPair.fromPrivateKey(Buffer.from(child.privateKey), { network });
 }
 
 export function deriveChildPubkeyFromXpub(accountXpub: string, derivationIndex: number): Buffer {
   const node = bip32.fromBase58(accountXpub, network);
-  const child = node.derive(0).derive(derivationIndex);
+  const child = deriveEscrowKeyNode(node, derivationIndex);
   return Buffer.from(child.publicKey);
+}
+
+export function deriveChildXpubFromXpub(accountXpub: string, derivationIndex: number): string {
+  const node = bip32.fromBase58(accountXpub, network);
+  return node.derive(0).derive(derivationIndex).neutered().toBase58();
 }
 
 export function deriveUserChildKeypair(mnemonic: string, derivationIndex: number) {
   const seed = mnemonicToSeedSync(mnemonic);
   const master = bip32.fromSeed(seed, network);
-  const child = master.derivePath(`${getAccountPath()}/0/${derivationIndex}`);
+  const child = deriveEscrowKeyNode(
+    master.derivePath(getAccountPath()),
+    derivationIndex,
+  );
   if (!child.privateKey) throw new Error("No se pudo derivar la clave privada del usuario.");
   return ECPair.fromPrivateKey(Buffer.from(child.privateKey), { network });
-}
-
-export function getPairCounterKey(xpubA: string, xpubB: string): string {
-  const [first, second] = [xpubA, xpubB].sort();
-  return `${first}:${second}`;
 }
 
 export function generateOnChainEscrow(
@@ -100,14 +107,18 @@ export function buildOutputDescriptor(params: {
   buyerFingerprint: string;
   sellerXpub: string;
   sellerFingerprint: string;
+  escrowIndex: number;
 }): string {
-  const path = getAccountPath().replace("m/", "");
+  const accountPath = getAccountPath()
+    .replace("m/", "")
+    .replace(/'/g, "h");
+  const originPath = `${accountPath}/0/${params.escrowIndex}`;
   const bot = getBotMultisigXpub();
 
   const keys = [
-    `[${params.buyerFingerprint}/${path}]${params.buyerXpub}/0/*`,
-    `[${params.sellerFingerprint}/${path}]${params.sellerXpub}/0/*`,
-    `[${bot.fingerprint}/${path}]${bot.xpub}/0/*`,
+    `[${params.buyerFingerprint}/${originPath}]${deriveChildXpubFromXpub(params.buyerXpub, params.escrowIndex)}/0/*`,
+    `[${params.sellerFingerprint}/${originPath}]${deriveChildXpubFromXpub(params.sellerXpub, params.escrowIndex)}/0/*`,
+    `[${bot.fingerprint}/${originPath}]${deriveChildXpubFromXpub(bot.xpub, params.escrowIndex)}/0/*`,
   ];
 
   return `wsh(sortedmulti(2,${keys.join(",")}))`;

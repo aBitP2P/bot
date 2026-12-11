@@ -467,16 +467,16 @@ export default {
     userXpub: string;
     userFingerprint: string;
   }) =>
-    `🔐 *Escrow Backup — Order* \`${data.orderId}\`\n\n` +
-    `📍 *Escrow Address (P2WSH):*\n\`${data.escrowAddress}\`\n\n` +
-    `🔢 *Derivation Index:* \`/0/${data.escrowIndex}\`\n\n` +
-    `🔑 *Your xpub:*\n\`${data.userXpub}\`\n\n` +
-    `🆔 *Your fingerprint:* \`${data.userFingerprint}\`\n\n` +
-    `🧬 *Output Descriptor:*\n` +
+    `*Escrow backup — Order* \`${data.orderId}\`\n\n` +
+    `*Escrow address:*\n\`${data.escrowAddress}\`\n\n` +
+    `*Key path:* \`/0/${data.escrowIndex}/0/0\`\n\n` +
+    `*Xpub for this escrow:*\n\`${data.userXpub}\`\n\n` +
+    `*Fingerprint:* \`${data.userFingerprint}\`\n\n` +
+    `*Output descriptor:*\n` +
     "```\n" +
     `${data.descriptor}\n` +
     "```\n\n" +
-    `⚠️ *Note:* Store this backup alongside your 12-word recovery phrase. With both, you can import the multisig vault and sign from an external wallet if needed, or if you want to do so.`,
+    `*Note:* keep this backup together with your 12 words. With both you can import the multisig vault and sign from an external wallet if needed.`,
   // ─────────────────────────── Claim & Refund ───────────────────────────
   selectClaimableOrder:
     "👇 Select the order from which you want to claim the funds:",

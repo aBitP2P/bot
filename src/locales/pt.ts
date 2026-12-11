@@ -471,16 +471,16 @@ export default {
     userXpub: string;
     userFingerprint: string;
   }) =>
-    `🔐 *Backup do Escrow — Ordem* \`${data.orderId}\`\n\n` +
-    `📍 *Endereço Escrow:*\n\`${data.escrowAddress}\`\n\n` +
-    `🔢 *Índice de derivação:* \`/0/${data.escrowIndex}\`\n\n` +
-    `🔑 *Seu xpub:*\n\`${data.userXpub}\`\n\n` +
-    `🆔 *Seu fingerprint:* \`${data.userFingerprint}\`\n\n` +
-    `🧬 *Output Descriptor:*\n` +
+    `*Backup do escrow — Ordem* \`${data.orderId}\`\n\n` +
+    `*Endereço do escrow:*\n\`${data.escrowAddress}\`\n\n` +
+    `*Caminho da chave:* \`/0/${data.escrowIndex}/0/0\`\n\n` +
+    `*Xpub deste escrow:*\n\`${data.userXpub}\`\n\n` +
+    `*Fingerprint:* \`${data.userFingerprint}\`\n\n` +
+    `*Output descriptor:*\n` +
     "```\n" +
     `${data.descriptor}\n` +
     "```\n\n" +
-    `⚠️ *Nota:* Guarde este backup junto com suas 12 palavras. Com ambos, você poderá importar o cofre multisig e assinar de uma carteira externa, se necessário.`,
+    `*Nota:* guarde este backup junto com suas 12 palavras. Com ambos você poderá importar o cofre multisig e assinar de uma carteira externa, se necessário.`,
   // ─────────────────────────── Claim e Reembolso ───────────────────────────
   selectClaimableOrder:
     "👇 Selecione a ordem da qual você deseja resgatar os fundos:",

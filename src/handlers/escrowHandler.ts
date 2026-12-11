@@ -5,7 +5,6 @@ import type { BotContext } from "../types.js";
 import {
   generateOnChainEscrow,
   getNextDerivationIndex,
-  getPairCounterKey,
 } from "../core/bitcoin/index.js";
 import QRCode from "qrcode";
 import { getParties } from "../utils/order.js";
@@ -33,8 +32,7 @@ export async function initializeEscrow(ctx: BotContext, orderId: string) {
       return ctx.reply(dictSeller.missingPubkeys);
     }
 
-    const pairKey = getPairCounterKey(buyerXpub, sellerXpub);
-    const escrowIndex = await getNextDerivationIndex(pairKey);
+    const escrowIndex = await getNextDerivationIndex("escrow_derivation_index");
 
     const { address, witnessScript } = generateOnChainEscrow(
       buyerXpub,

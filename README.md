@@ -9,7 +9,7 @@
 - **No Custodial / 2-de-3 Escrow (P2WSH):** Las transacciones se bloquean en un script multifirma que requiere **cualesquiera 2 de 3 firmas** (Comprador + Vendedor + Bot). El bot nunca puede mover los fondos por sí solo.
 - **Liquidación Lightning (hold invoices):** El vendedor fondea con una HTLC de Lightning y el comprador cobra con una factura BOLT11 o dirección Lightning (LNURL-pay). El bot liquida el hold y paga al comprador al reclamar (`/claim`); si la factura del comprador falla, puede actualizarla con `/setaddress`.
 - **Billetera determinista por usuario (BIP39/BIP84):** Al configurar su contraseña, cada usuario recibe **12 palabras** de recuperación. Solo se almacena el mnemónico cifrado junto con el `xpub` y el fingerprint de la cuenta; la llave privada nunca se guarda en texto plano.
-- **Derivación determinista del bot (BIP32):** La clave del bot para cada escrow se deriva de `BOT_MNEMONIC` usando un índice de derivación por par de usuarios, evitando la reutilización de direcciones de escrow.
+- **Derivación determinista del bot (BIP32):** Cada escrow usa una clave única derivada de `BOT_MNEMONIC` con un índice global (`account/0/<i>/0/0`). El descriptor expone solo el xpub hijo de ese escrow (`account/0/<i>`), no el xpub de cuenta, evitando la reutilización de claves entre contrapartes y limitando lo que revela un descriptor filtrado.
 - **Firma externa (PSBT):** El usuario puede firmar su retiro por su cuenta, sin que el bot descifre su mnemónico, importando sus 12 palabras y el descriptor del escrow en una billetera compatible con PSBT.
 - **Respaldo de Escrow (`/backup`):** Exporta la dirección del escrow y su output descriptor `2-de-3` para poder importar la bóveda multifirma en una billetera externa (Sparrow, BlueWallet, etc.).
 - **Canal Público de Órdenes:** Publicación interactiva de ofertas de compra/venta con botones en línea.
@@ -196,7 +196,7 @@ El bot valida al arrancar que las variables anteriores estén definidas y sale c
 | `/release <ID>` | El vendedor autoriza la liberación del Escrow tras recibir el pago. |
 | `/claim <ID>` | Retira los BTC del escrow firmando con la contraseña o externamente mediante PSBT. En órdenes Lightning, ejecuta la liquidación (settle/refund del hold + pago al comprador). |
 | `/setaddress <ID>` | Actualiza la factura/dirección Lightning de cobro del comprador en una orden liberable (`RELEASABLE`), por si la anterior expiró o fue rechazada. |
-| `/backup` | Muestra el descriptor del escrow y el índice de derivación para respaldar/importar la bóveda multifirma. |
+| `/backup` | Muestra el descriptor del escrow, su xpub hijo y la ruta de la clave para respaldar/importar la bóveda multifirma. |
 | `/cancel <ID>` | Cancela o solicita la cancelación mutua de una orden. |
 | `/dispute <ID>` | Abre una disputa formal para que un administrador intervenga. |
 | `/exit` | Cancela el asistente de creación de orden o cualquier proceso de escritura (como ingresar contraseña). |
@@ -213,7 +213,7 @@ El bot valida al arrancar que las variables anteriores estén definidas y sale c
 
 - **No almacena claves privadas en texto plano:** El mnemónico de 12 palabras de cada usuario se almacena cifrado en la base de datos usando `AES-256-GCM` derivado con `PBKDF2` (100.000 iteraciones + salt aleatorio). Solo se guardan además el `xpub` y el fingerprint públicos de la cuenta.
 - **Firma sin exponer el mnemónico:** En la firma externa, el usuario firma el PSBT en su propia billetera; el bot nunca recibe el mnemónico ni el PSBT firmado, y solo detecta el gasto del escrow vía mempool.
-- **Descriptor bajo demanda:** `/backup` solo muestra el descriptor a las partes de la orden, ya que contiene los `xpub` de ambos usuarios.
+- **Descriptor bajo demanda:** `/backup` solo muestra el descriptor a las partes de la orden. El descriptor contiene únicamente los xpubs hijos (`account/0/<i>`) de ese escrow, no los xpubs de cuenta completos.
 - **Protección contra Race Conditions:** Las transiciones de estado utilizan operaciones atómicas de comparación y cambio (Compare-And-Swap / CAS).
 - **Protección Anti-Spoofing en Disputas:** El bot asigna un código de verificación único para cada parte que el administrador debe proporcionar antes de solicitar cualquier comprobante fuera de la plataforma.
 

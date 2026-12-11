@@ -37,7 +37,7 @@ async function buildBasePsbt(order: OrderRecord) {
   const [buyer, seller] = await Promise.all([getUser(buyerId!), getUser(sellerId!)]);
 
   const coinType = network === bitcoin.networks.bitcoin ? "0'" : "1'";
-  const fullPath = `m/84'/${coinType}/0'/0/${order.escrowIndex}`;
+  const fullPath = `m/84'/${coinType}/0'/0/${order.escrowIndex}/0/0`;
 
   const bip32Derivation: {
     masterFingerprint: Uint8Array;
@@ -49,7 +49,9 @@ async function buildBasePsbt(order: OrderRecord) {
     const buyerChild = bip32
       .fromBase58(order.buyerXpub, network)
       .derive(0)
-      .derive(order.escrowIndex);
+      .derive(order.escrowIndex)
+      .derive(0)
+      .derive(0);
 
     bip32Derivation.push({
       masterFingerprint: Uint8Array.from(Buffer.from(buyer.fingerprint, "hex")),
@@ -62,7 +64,9 @@ async function buildBasePsbt(order: OrderRecord) {
     const sellerChild = bip32
       .fromBase58(order.sellerXpub, network)
       .derive(0)
-      .derive(order.escrowIndex);
+      .derive(order.escrowIndex)
+      .derive(0)
+      .derive(0);
 
     bip32Derivation.push({
       masterFingerprint: Uint8Array.from(Buffer.from(seller.fingerprint, "hex")),

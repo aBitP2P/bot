@@ -1,4 +1,7 @@
-import { buildOutputDescriptor } from "../core/bitcoin/wallet.js";
+import {
+  buildOutputDescriptor,
+  deriveChildXpubFromXpub,
+} from "../core/bitcoin/wallet.js";
 import { getOrder, getUserOrders } from "../db/orders.js";
 import { getUser } from "../db/users.js";
 import { buildOrderSelectKeyboard } from "../shared/keyboards.js";
@@ -27,18 +30,25 @@ export async function handleOrderBackup(ctx: CallbackContext, orderId: string) {
   const buyer = await getUser(buyerId!);
   const seller = await getUser(sellerId!);
 
+  const descriptor = buildOutputDescriptor({
+    buyerXpub: order.buyerXpub!,
+    buyerFingerprint: buyer!.fingerprint!,
+    sellerXpub: order.sellerXpub!,
+    sellerFingerprint: seller!.fingerprint!,
+    escrowIndex: order.escrowIndex!,
+  });
+
+  const userXpub = ctx.user.xpub
+    ? deriveChildXpubFromXpub(ctx.user.xpub, order.escrowIndex!)
+    : "—";
+
   return ctx.reply(
     ctx.dict.orderBackup({
       orderId: order.id,
       escrowAddress: order.escrowAddress,
-      descriptor: buildOutputDescriptor({
-        buyerXpub: order.buyerXpub!,
-        buyerFingerprint: buyer!.fingerprint!,
-        sellerXpub: order.sellerXpub!,
-        sellerFingerprint: seller!.fingerprint!,
-      }),
+      descriptor,
       escrowIndex: order.escrowIndex!,
-      userXpub: ctx.user.xpub ?? "—",
+      userXpub,
       userFingerprint: ctx.user.fingerprint ?? "—",
     }),
     { parse_mode: "Markdown" },

@@ -653,10 +653,26 @@ async function handleEscrowTimeouts(bot: Bot, updatedBefore: number) {
     // Si no se pudo consultar la red, se reintenta en el próximo ciclo.
     if (!funding) continue;
 
-    // Si ya hay fondos, el monitor de escrow sigue el flujo normal
-    // (fondeo incompleto, UNCONFIRMED o ACTIVE según corresponda).
     if (funding.totalFundedSats > 0) {
       resetZeroFunding(order.id);
+      if (!funding.confirmed) continue;
+      const expectedSats = getSellerDepositSats(order.amountSats);
+      if (funding.totalFundedSats >= expectedSats) continue;
+
+      const didTransition = await tryTransitionOrderStatus(
+        order.id,
+        [OrderStatus.WaitingEscrow],
+        OrderStatus.Refundable,
+      );
+      if (didTransition) {
+        const { buyerId, sellerId } = getParties(order);
+        if (sellerId != null) {
+          await notifyUser(bot, sellerId, (d) => d.fundingExpired);
+        }
+        if (buyerId != null) {
+          await notifyUser(bot, buyerId, (d) => d.orderCancelledSellerFunding);
+        }
+      }
       continue;
     }
 

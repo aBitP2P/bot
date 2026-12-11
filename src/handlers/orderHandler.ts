@@ -28,6 +28,7 @@ import {
   stripMarkdown,
 } from "../utils/format.js";
 import { notifyUser, safeDeleteMsg } from "../utils/telegram.js";
+import { orderNeedsActionFrom } from "../utils/order.js";
 import {
   OrderStatus,
   SettlementMethodType,
@@ -157,7 +158,9 @@ export async function handleTakeOrder(ctx: CallbackContext, orderId: string) {
   }
 
   const activeOrders = await getUserOrders(takerId);
-  const isBusy = activeOrders.some((o) => o.takerId === takerId);
+  const isBusy = activeOrders.some(
+    (o) => o.takerId === takerId && orderNeedsActionFrom(o, takerId),
+  );
   if (isBusy)
     return ctx.answerCbQuery(dict.alreadyHaveActiveOrder, { show_alert: true });
 

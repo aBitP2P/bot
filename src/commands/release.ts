@@ -1,6 +1,7 @@
 import {
   createOrder,
   getOrder,
+  markHoldInvoiceSettled,
   tryTransitionOrderStatus,
 } from "../db/orders.js";
 import type { CallbackContext, CommandContext, OrderRecord } from "../types.js";
@@ -14,11 +15,15 @@ import { db } from "../db/index.js";
 import { orders, users } from "../db/schema.js";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { escapeMarkdown, formatFiatAmount } from "../utils/format.js";
-import { OrderStatus } from "../shared/constants.js";
+import { OrderStatus, SettlementMethodType } from "../shared/constants.js";
 import { Markup } from "telegraf";
 import { getParties } from "../utils/order.js";
-import { generateOrderId } from "../utils/crypto.js";
+import { decryptData, generateOrderId } from "../utils/crypto.js";
 import { notifyUser } from "../utils/telegram.js";
+import {
+  autoSettleLightningOrder,
+  settleHeldInvoice,
+} from "../core/lightning/settlement.js";
 
 export async function releaseCommand(ctx: CommandContext) {
   const userId = ctx.from.id;
@@ -108,6 +113,36 @@ export async function doFundsRelease(
   );
   if (!didRelease) return ctx.reply(ctx.dict.invalidOrderStatus);
 
+  if (order.settlementMethod === SettlementMethodType.Lightning) {
+    if (order.holdInvoicePreimageEncrypted && order.holdInvoiceHash) {
+      try {
+        const secret = await decryptData(
+          order.holdInvoicePreimageEncrypted,
+          process.env.PREIMAGE_KEY!,
+        );
+
+        const settled = await settleHeldInvoice(order.holdInvoiceHash, secret);
+        if (settled.ok) {
+          await markHoldInvoiceSettled(order.id);
+        } else {
+          console.error(
+            `[lightning] no se pudo liquidar el hold ${order.id} (${settled.reason}):`,
+            settled.cause ?? "",
+          );
+        }
+      } catch (cause) {
+        console.error(
+          `[lightning] no se pudo preparar el hold de ${order.id}:`,
+          cause,
+        );
+      }
+    } else {
+      console.error(
+        `[lightning] la orden ${order.id} no tiene hold invoice o preimagen para liquidar.`,
+      );
+    }
+  }
+
   await db
     .update(users)
     .set({ tradesCount: sql`${users.tradesCount} + 1` })
@@ -116,7 +151,9 @@ export async function doFundsRelease(
   await ctx.reply(ctx.dict.releaseSuccessSeller(order.id), {
     parse_mode: "Markdown",
   });
-  await notifyUser(ctx, buyerId!, (d) => d.releaseToBuyer(order.id));
+  if (order.settlementMethod !== SettlementMethodType.Lightning) {
+    await notifyUser(ctx, buyerId!, (d) => d.releaseToBuyer(order.id));
+  }
 
   await ctx.reply(ctx.dict.rateCounterpartyMessage, {
     ...buildRatingKeyboard(order.id),
@@ -178,4 +215,16 @@ export async function doFundsRelease(
       }
     }
   }
+
+  if (order.settlementMethod === SettlementMethodType.Lightning) {
+    try {
+      await autoSettleLightningOrder(ctx, order);
+    } catch (cause) {
+      console.error(
+        `[lightning] error en el pago automático de ${order.id}:`,
+        cause,
+      );
+    }
+  }
 }
+

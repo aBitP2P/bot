@@ -8,7 +8,7 @@ import {
 import { decryptData } from "../utils/crypto.js";
 import { OrderStatus } from "../shared/constants.js";
 import { getParties } from "../utils/order.js";
-import { notifyUser, safeDeleteMsg } from "../utils/telegram.js";
+import { safeDeleteMsg } from "../utils/telegram.js";
 const claimingOrders = new Set<string>();
 
 export async function claimPasswordStep(ctx: CommandContext) {
@@ -95,12 +95,6 @@ async function claimWithPassword(
       isRefund ? ctx.dict.refundSuccess(txid) : ctx.dict.claimSuccess(txid),
       { parse_mode: "Markdown" },
     );
-
-    if (isRefund && buyerId) {
-      await notifyUser(ctx, buyerId, (d) =>
-        d.refundCompletedNotification(order.id),
-      );
-    }
   } catch (error: any) {
     await ctx.telegram.deleteMessage(ctx.chat.id, loadingMsg.message_id);
     console.error(error);

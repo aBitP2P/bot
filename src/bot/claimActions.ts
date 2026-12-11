@@ -9,7 +9,7 @@ import {
   getLiveMinerFee,
 } from "../core/bitcoin/index.js";
 import { OrderStatus } from "../shared/constants.js";
-import { notifyUser, safeRemoveMarkup } from "../utils/telegram.js";
+import { safeRemoveMarkup } from "../utils/telegram.js";
 import { getParties } from "../utils/order.js";
 
 const generatingExternalPsbt = new Set<string>();
@@ -199,12 +199,6 @@ export function registerClaimActions(bot: Telegraf<BotContext>) {
     }
 
     await safeRemoveMarkup(ctx);
-
-    if (isRefund && buyerId) {
-      await notifyUser(ctx, buyerId, (d) =>
-        d.refundCompletedNotification(order.id),
-      );
-    }
 
     return await ctx.reply(ctx.dict.orderExternallySigned(order.id, spentTxid), {
       parse_mode: "Markdown",

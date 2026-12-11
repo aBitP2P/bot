@@ -529,18 +529,17 @@ export default {
   askRefundAddress: `📍 Por favor, envía la dirección de Bitcoin a la que deseas recibir tu reembolso:`,
   refundSuccess: (txid: string) =>
     `🎉 *¡Reembolso Exitoso!*\n\nTus fondos van de vuelta a tu billetera.\n🔎 [Ver TX](${mempoolBaseURL}/tx/${txid})`,
-  refundCompletedNotification: (orderId: string) =>
-    `ℹ️ *Orden Cancelada*\n\nEl vendedor reclamó el reembolso de la orden \`${orderId}\`. Los fondos del escrow fueron devueltos.`,
-  lightningClaimLoading: `⚡ *Liquidando la factura de retención y enviando tu pago...*`,
   lightningRefundLoading: `⚡ *Cancelando la factura de retención y liberando tu reembolso...*`,
   lightningPayoutSuccess: (paymentHash: string) =>
-    `🎉 *¡Retiro exitoso!*\n\nEl pago fue enviado por la red Lightning.\n🔎 Hash de pago: \`${paymentHash}\``,
+    `✨ *Operación concluida exitosamente*\n\nTu pago fue enviado por la red Lightning.\n🔎 Hash de pago: \`${paymentHash}\``,
   lightningRefundSuccess: () =>
     `🎉 *¡Reembolso exitoso!*\n\nLa factura de retención fue cancelada y tus fondos quedaron liberados en tu wallet.`,
+  lightningAutoPayoutNoClaim:
+    "⚡ El cobro por Lightning es automático: al liberar el vendedor, el pago se envía a tu factura. No necesitas usar /claim.",
   lightningInProgress:
     "⏳ Ya hay una operación en curso para esta orden. Espera unos segundos e inténtalo de nuevo.",
   lightningPaymentPending:
-    "⏳ El pago Lightning ya fue iniciado y sigue pendiente de confirmación. No lo repitas: espera a que se resuelva y vuelve a ejecutar /claim para ver el resultado.",
+    "⏳ El pago Lightning ya fue iniciado y sigue pendiente de confirmación. No lo repitas: espera a que se resuelva.",
   lightningAlreadyProcessed: "ℹ️ Esta orden ya fue procesada.",
   lightningInvoiceExpired:
     "❌ La factura o dirección Lightning de cobro ya no es válida o expiró. Usa el comando /setaddress para actualizar la factura.",
@@ -567,6 +566,8 @@ export default {
     `✅ *Cancelación confirmada.*\n\nLa orden \`${orderId}\` ha sido cancelada de mutuo acuerdo. Los fondos serán reembolsados al vendedor.`,
   cancelAcceptedSeller: (orderId: string) =>
     `✅ *Cancelación confirmada.*\n\nLa orden \`${orderId}\` ha sido cancelada de mutuo acuerdo. Puedes reclamar el reembolso de tus fondos ejecutando:\n\n\`/claim ${orderId}\``,
+  cancelAcceptedSellerLightning: (orderId: string) =>
+    `✅ *Cancelación confirmada.*\n\nLa orden \`${orderId}\` ha sido cancelada de mutuo acuerdo. Los fondos serán reembolsados automáticamente a tu billetera.`,
   cancelRequestSuccess: `✅ Has solicitado la cancelación. Esperando a que tu contraparte la apruebe con /cancel.`,
   orderCancelled: "🚫 La orden ha sido cancelada.",
   holdInvoiceExpiredCancelled: (orderId: string) =>
@@ -663,16 +664,22 @@ export default {
     `✅ Disputa \`${orderId}\` resuelta: *${resolution}*.\n\nAmbas partes fueron notificadas.`,
   settleBuyerWinsNotifyBuyer: (orderId: string) =>
     `⚖️ *Disputa resuelta a tu favor.*\n\nLa orden \`${orderId}\` fue resuelta a favor del comprador. Ya puedes reclamar tus fondos ejecutando:\n\n\`/claim ${orderId}\``,
+  settleBuyerWinsNotifyBuyerLightning: (orderId: string) =>
+    `⚖️ *Disputa resuelta a tu favor.*\n\nLa orden \`${orderId}\` fue resuelta a favor del comprador. El pago se enviará automáticamente a tu factura.`,
   settleBuyerWinsNotifySeller: (orderId: string) =>
     `⚖️ *Disputa resuelta.*\n\nLa orden \`${orderId}\` fue resuelta a favor del comprador. Los fondos del escrow serán liberados hacia su dirección.`,
   settleSellerWinsNotifySeller: (orderId: string) =>
     `⚖️ *Disputa resuelta a tu favor.*\n\nLa orden \`${orderId}\` fue resuelta a tu favor. Puedes recuperar tus fondos ejecutando:\n\n\`/claim ${orderId}\``,
+  settleSellerWinsNotifySellerLightning: (orderId: string) =>
+    `⚖️ *Disputa resuelta a tu favor.*\n\nLa orden \`${orderId}\` fue resuelta a tu favor. Los fondos serán reembolsados automáticamente a tu billetera.`,
   settleSellerWinsNotifyBuyer: (orderId: string) =>
     `⚖️ *Disputa resuelta.*\n\nLa orden \`${orderId}\` fue resuelta a favor del vendedor. Los fondos del escrow serán devueltos a su dueño original.`,
   settleCancelledNotifyBuyer: (orderId: string) =>
     `↩️ *Disputa resuelta: orden cancelada.*\n\nEl administrador determinó cancelar la orden \`${orderId}\`. Los fondos serán devueltos al vendedor.`,
   settleCancelledNotifySeller: (orderId: string) =>
     `↩️ *Disputa resuelta: orden cancelada.*\n\nEl administrador determinó cancelar la orden \`${orderId}\`. Los fondos podrán ser reembolsados usando el comando \`/claim ${orderId}\`.`,
+  settleCancelledNotifySellerLightning: (orderId: string) =>
+    `↩️ *Disputa resuelta: orden cancelada.*\n\nEl administrador determinó cancelar la orden \`${orderId}\`. Los fondos serán reembolsados automáticamente a tu billetera.`,
   settleResolutionBuyerLabel: "A favor del comprador",
   settleResolutionSellerLabel: "A favor del vendedor",
   settleResolutionRefundLabel: "Cancelar / Reembolsar al vendedor",

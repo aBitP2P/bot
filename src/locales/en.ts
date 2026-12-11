@@ -522,18 +522,17 @@ export default {
   askRefundAddress: `📍 Please, send the Bitcoin address where you wish to receive your refund:`,
   refundSuccess: (txid: string) =>
     `🎉 *Refund Successful!*\n\nYour funds are on their way back to your wallet.\n🔎 [View TX](${mempoolBaseURL}/tx/${txid})`,
-  refundCompletedNotification: (orderId: string) =>
-    `ℹ️ *Order Cancelled*\n\nThe seller claimed the refund for order \`${orderId}\`. The escrow funds have been returned.`,
-  lightningClaimLoading: `⚡ *Settling the hold invoice and sending your payout...*`,
   lightningRefundLoading: `⚡ *Cancelling the hold invoice and releasing your refund...*`,
   lightningPayoutSuccess: (paymentHash: string) =>
-    `🎉 *Withdrawal Successful!*\n\nThe payment was sent over the Lightning Network.\n🔎 Payment hash: \`${paymentHash}\``,
+    `✨ *Transaction completed successfully*\n\nYour payment was sent over the Lightning Network.\n🔎 Payment hash: \`${paymentHash}\``,
   lightningRefundSuccess: () =>
     `🎉 *Refund Successful!*\n\nThe hold invoice was cancelled and your funds were released back to your wallet.`,
+  lightningAutoPayoutNoClaim:
+    "⚡ Lightning payouts are automatic: when the seller releases, the payment is sent to your invoice. You don't need to use /claim.",
   lightningInProgress:
     "⏳ There is already an operation in progress for this order. Wait a few seconds and try again.",
   lightningPaymentPending:
-    "⏳ The Lightning payment has already been initiated and is still pending confirmation. Do not repeat it: wait for it to resolve and run /claim again to see the result.",
+    "⏳ The Lightning payment has already been initiated and is still pending confirmation. Do not repeat it: wait for it to resolve.",
   lightningAlreadyProcessed: "ℹ️ This order has already been processed.",
   lightningInvoiceExpired:
     "❌ The Lightning payout invoice or address is no longer valid or has expired. Use the /setaddress command to update the invoice.",
@@ -560,6 +559,8 @@ export default {
     `✅ *Cancellation confirmed.*\n\nOrder \`${orderId}\` has been cancelled by mutual agreement. The funds will be refunded to the seller.`,
   cancelAcceptedSeller: (orderId: string) =>
     `✅ *Cancellation confirmed.*\n\nOrder \`${orderId}\` has been cancelled by mutual agreement. You can claim the refund of your funds by running:\n\n\`/claim ${orderId}\``,
+  cancelAcceptedSellerLightning: (orderId: string) =>
+    `✅ *Cancellation confirmed.*\n\nOrder \`${orderId}\` has been cancelled by mutual agreement. The funds will be refunded to your wallet automatically.`,
   cancelRequestSuccess: `✅ You have requested the cancellation. Waiting for your counterparty to approve it with /cancel.`,
   orderCancelled: "🚫 The order has been cancelled or declined.",
   holdInvoiceExpiredCancelled: (orderId: string) =>
@@ -656,16 +657,22 @@ export default {
     `✅ Dispute \`${orderId}\` resolved: *${resolution}*.\n\nBoth parties were notified.`,
   settleBuyerWinsNotifyBuyer: (orderId: string) =>
     `⚖️ *Dispute resolved in your favor.*\n\nOrder \`${orderId}\` was resolved in favor of the buyer. You can now claim your funds by running:\n\n\`/claim ${orderId}\``,
+  settleBuyerWinsNotifyBuyerLightning: (orderId: string) =>
+    `⚖️ *Dispute resolved in your favor.*\n\nOrder \`${orderId}\` was resolved in favor of the buyer. The payment will be sent automatically to your invoice.`,
   settleBuyerWinsNotifySeller: (orderId: string) =>
     `⚖️ *Dispute resolved.*\n\nOrder \`${orderId}\` was resolved in favor of the buyer. The escrow funds will be released to their address.`,
   settleSellerWinsNotifySeller: (orderId: string) =>
     `⚖️ *Dispute resolved in your favor.*\n\nOrder \`${orderId}\` was resolved in your favor. You can recover your funds by running:\n\n\`/claim ${orderId}\``,
+  settleSellerWinsNotifySellerLightning: (orderId: string) =>
+    `⚖️ *Dispute resolved in your favor.*\n\nOrder \`${orderId}\` was resolved in your favor. The funds will be refunded to your wallet automatically.`,
   settleSellerWinsNotifyBuyer: (orderId: string) =>
     `⚖️ *Dispute resolved.*\n\nOrder \`${orderId}\` was resolved in favor of the seller. The escrow funds will be returned to their original owner.`,
   settleCancelledNotifyBuyer: (orderId: string) =>
     `↩️ *Dispute resolved: order cancelled.*\n\nThe administrator determined to cancel order \`${orderId}\`. The funds will be returned to the seller.`,
   settleCancelledNotifySeller: (orderId: string) =>
     `↩️ *Dispute resolved: order cancelled.*\n\nThe administrator determined to cancel order \`${orderId}\`. The funds can be refunded using the command \`/claim ${orderId}\`.`,
+  settleCancelledNotifySellerLightning: (orderId: string) =>
+    `↩️ *Dispute resolved: order cancelled.*\n\nThe administrator determined to cancel order \`${orderId}\`. The funds will be refunded to your wallet automatically.`,
   settleResolutionBuyerLabel: "In favor of the buyer",
   settleResolutionSellerLabel: "In favor of the seller",
   settleResolutionRefundLabel: "Cancel / Refund seller",

@@ -4,12 +4,11 @@ import { getLiveMinerFee, checkEscrowFunding, DUST_LIMIT, findSpendingTxid } fro
 import { OrderStatus, SettlementMethodType } from "../shared/constants.js";
 import { buildOrderSelectKeyboard } from "../shared/keyboards.js";
 import { getParties } from "../utils/order.js";
-import { notifyUser, safeRemoveMarkup } from "../utils/telegram.js";
+import { safeRemoveMarkup } from "../utils/telegram.js";
 import { getBuyerNetSats, getPartyFeeSats } from "../config/fees.js";
 import {
   mapLightningSettlementError,
   refundOrderToSeller,
-  settleOrderToBuyer,
 } from "../core/lightning/settlement.js";
 import { Markup } from "telegraf";
 
@@ -19,7 +18,12 @@ export async function claimCommand(ctx: CommandContext) {
 
   const args = ctx.message.text.trim().split(/\s+/);
   if (args.length < 2) {
-    const claimableOrders = await getClaimableOrders(userId);
+    // Los cobros Lightning son automáticos y no se ofrecen en /claim.
+    const claimableOrders = (await getClaimableOrders(userId)).filter(
+      (o) =>
+        o.settlementMethod !== SettlementMethodType.Lightning ||
+        o.status !== OrderStatus.Releasable,
+    );
 
     if (claimableOrders.length === 0)
       await ctx.reply(dict.noClaimableOrdersFound, { parse_mode: "Markdown" });
@@ -48,6 +52,15 @@ export async function initiateClaim(
   const order = await getOrder(orderId);
 
   if (!order) return ctx.reply(dict.orderNotFound);
+
+  if (
+    order.settlementMethod === SettlementMethodType.Lightning &&
+    (order.status === OrderStatus.Completed ||
+      order.status === OrderStatus.ExternallyCompleted)
+  ) {
+    return ctx.reply(dict.lightningAlreadyProcessed);
+  }
+
   if (order.status !== OrderStatus.Releasable && order.status !== OrderStatus.Refundable) {
     return ctx.reply(dict.invalidOrderStatus);
   }
@@ -55,7 +68,11 @@ export async function initiateClaim(
   const { buyerId, sellerId } = getParties(order);
 
   if (order.settlementMethod === SettlementMethodType.Lightning) {
-    return handleLightningClaim(ctx, order);
+    // El cobro Lightning es automático; /claim solo gestiona el reembolso.
+    if (order.status === OrderStatus.Releasable) {
+      return ctx.reply(dict.lightningAutoPayoutNoClaim);
+    }
+    return handleLightningRefund(ctx, order);
   }
 
   if (order.status === OrderStatus.Releasable) {
@@ -135,66 +152,32 @@ export async function startClaimPasswordFlow(
 }
 
 /**
- * Claim de una orden Lightning: el bot custodia la preimagen, así que no hay
- * PSBT ni contraseña. El comprador cobra liquidando el hold invoice y pagando
- * su factura; el vendedor reembolsa cancelando el hold invoice.
+ * Reembolso de una orden Lightning: el bot custodia la preimagen, así que no
+ * hay PSBT ni contraseña. El vendedor recupera los sats cancelando el hold
+ * invoice. El cobro del comprador es automático y no pasa por /claim.
  */
-async function handleLightningClaim(ctx: BotContext, order: OrderRecord) {
+async function handleLightningRefund(ctx: BotContext, order: OrderRecord) {
   const dict = ctx.dict;
   const userId = ctx.from?.id;
-  const { buyerId, sellerId } = getParties(order);
-  const isRefund = order.status === OrderStatus.Refundable;
+  const { sellerId } = getParties(order);
 
-  if (isRefund) {
-    if (userId !== sellerId) return ctx.reply(dict.onlySeller);
-  } else if (userId !== buyerId) {
-    return ctx.reply(dict.onlyBuyer);
-  }
+  if (userId !== sellerId) return ctx.reply(dict.onlySeller);
 
-  const loadingMsg = await ctx.reply(
-    isRefund ? dict.lightningRefundLoading : dict.lightningClaimLoading,
-    { parse_mode: "Markdown" },
-  );
+  const loadingMsg = await ctx.reply(dict.lightningRefundLoading, {
+    parse_mode: "Markdown",
+  });
 
   const deleteLoading = () =>
     ctx.telegram.deleteMessage(ctx.chat!.id, loadingMsg.message_id).catch(() => {});
 
   try {
-    if (isRefund) {
-      const result = await refundOrderToSeller(order.id);
-      await deleteLoading();
-
-      if (!result.ok) {
-        if (result.cause) {
-          console.error(
-            `[lightning] refund ${order.id} (${result.reason}):`,
-            result.cause,
-          );
-        }
-        return ctx.reply(mapLightningSettlementError(dict, result.reason), {
-          parse_mode: "Markdown",
-        });
-      }
-
-      await ctx.reply(dict.lightningRefundSuccess(), {
-        parse_mode: "Markdown",
-      });
-
-      if (buyerId) {
-        await notifyUser(ctx, buyerId, (d) =>
-          d.refundCompletedNotification(order.id),
-        );
-      }
-      return;
-    }
-
-    const result = await settleOrderToBuyer(order.id);
+    const result = await refundOrderToSeller(order.id);
     await deleteLoading();
 
     if (!result.ok) {
       if (result.cause) {
         console.error(
-          `[lightning] settle ${order.id} (${result.reason}):`,
+          `[lightning] refund ${order.id} (${result.reason}):`,
           result.cause,
         );
       }
@@ -203,12 +186,12 @@ async function handleLightningClaim(ctx: BotContext, order: OrderRecord) {
       });
     }
 
-    return ctx.reply(dict.lightningPayoutSuccess(result.paymentHash), {
+    await ctx.reply(dict.lightningRefundSuccess(), {
       parse_mode: "Markdown",
     });
   } catch (error) {
     await deleteLoading();
-    console.error("[lightning] error inesperado en claim:", error);
+    console.error("[lightning] error inesperado en el reembolso:", error);
     return ctx.reply(
       dict.errorProcessingTx(
         error instanceof Error ? error.message : String(error),

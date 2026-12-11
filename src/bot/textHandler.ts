@@ -16,6 +16,7 @@ import {
 import { isValidAddress } from "../core/bitcoin/index.js";
 import { initializeEscrow } from "../handlers/escrowHandler.js";
 import { validateLightningPayout } from "../core/lightning/invoices.js";
+import { autoSettleLightningOrder } from "../core/lightning/settlement.js";
 import { getBuyerNetSats } from "../config/fees.js";
 import { claimPasswordStep, setPassStep, claimRefundAddressStep } from "../steps/index.js";
 import { OrderStatus, SettlementMethodType } from "../shared/constants.js";
@@ -149,6 +150,11 @@ export function registerTextHandler(bot: Telegraf<BotContext>) {
       if (order.status === OrderStatus.Releasable) {
         // Actualización post-release (p. ej. factura expirada): no hay
         // transición de estado ni de escrow.
+        if (isLightning) {
+          // Se reintenta el pago automático con la factura recién guardada.
+          await autoSettleLightningOrder(ctx, order);
+          return;
+        }
         return ctx.reply(dict.payoutDetailsUpdated(order.id), {
           parse_mode: "Markdown",
         });

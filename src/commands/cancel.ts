@@ -12,7 +12,11 @@ import { checkEscrowFunding } from "../core/bitcoin/transactions.js";
 import { getParties } from "../utils/order.js";
 import { getSellerDepositSats } from "../config/fees.js";
 import { removeOrderFromChannel } from "../services/orderPublisher.js";
-import { cancelHoldInvoiceForOrder, mapLightningSettlementError } from "../core/lightning/settlement.js";
+import {
+  autoRefundLightningOrder,
+  cancelHoldInvoiceForOrder,
+  mapLightningSettlementError,
+} from "../core/lightning/settlement.js";
 
 
 export async function cancelCommand(ctx: CommandContext) {
@@ -209,12 +213,24 @@ export async function handleOrderCancelFromCommand(
       );
       if (!didConfirm) return ctx.reply(dict.cancelNotAllowed);
 
+      const isLightning = order.settlementMethod === SettlementMethodType.Lightning;
+
       await ctx.reply(
         userId === sellerId
-          ? dict.cancelAcceptedSeller(order.id)
+          ? isLightning
+            ? dict.cancelAcceptedSellerLightning(order.id)
+            : dict.cancelAcceptedSeller(order.id)
           : dict.cancelAccepted(order.id),
         { parse_mode: "Markdown" },
       );
+
+      if (isLightning) {
+        await autoRefundLightningOrder(
+          ctx,
+          { ...order, status: OrderStatus.Refundable },
+          { notifySeller: false },
+        );
+      }
 
       if (requesterId) {
         await notifyUser(
@@ -222,7 +238,9 @@ export async function handleOrderCancelFromCommand(
           requesterId,
           (d) =>
             requesterId === sellerId
-              ? d.cancelAcceptedSeller(order.id)
+              ? isLightning
+                ? d.cancelAcceptedSellerLightning(order.id)
+                : d.cancelAcceptedSeller(order.id)
               : d.cancelAccepted(order.id),
         );
       }

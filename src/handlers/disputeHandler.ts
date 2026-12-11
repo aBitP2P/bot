@@ -15,6 +15,10 @@ import { escapeMarkdown, formatFiatAmount } from "../utils/format.js";
 import { getParties } from "../utils/order.js";
 import { notifyUser, safeRemoveMarkup } from "../utils/telegram.js";
 import {
+  autoRefundLightningOrder,
+  autoSettleLightningOrder,
+} from "../core/lightning/settlement.js";
+import {
   OrderStatus,
   SettlementMethodType,
   getSettlementMethodLabel,
@@ -260,26 +264,43 @@ export async function resolveDispute(
   const buyer = await getUser(buyerId);
   const seller = await getUser(sellerId);
 
+  const isLightning = order.settlementMethod === SettlementMethodType.Lightning;
+
   if (resolution === "BUYER") {
     await notifyUser(ctx, buyer, (d) =>
-      d.settleBuyerWinsNotifyBuyer(orderId),
+      isLightning
+        ? d.settleBuyerWinsNotifyBuyerLightning(orderId)
+        : d.settleBuyerWinsNotifyBuyer(orderId),
     );
     await notifyUser(ctx, seller, (d) =>
       d.settleBuyerWinsNotifySeller(orderId),
     );
+    if (isLightning) {
+      await autoSettleLightningOrder(ctx, { ...order, status: OrderStatus.Releasable });
+    }
   } else if (resolution === "SELLER") {
     await notifyUser(ctx, seller, (d) =>
-      d.settleSellerWinsNotifySeller(orderId),
+      isLightning
+        ? d.settleSellerWinsNotifySellerLightning(orderId)
+        : d.settleSellerWinsNotifySeller(orderId),
     );
     await notifyUser(ctx, buyer, (d) =>
       d.settleSellerWinsNotifyBuyer(orderId),
     );
+    if (isLightning) {
+      await autoRefundLightningOrder(ctx, { ...order, status: OrderStatus.Refundable }, { notifySeller: false });
+    }
   } else {
     await notifyUser(ctx, buyer, (d) =>
       d.settleCancelledNotifyBuyer(orderId),
     );
     await notifyUser(ctx, seller, (d) =>
-      d.settleCancelledNotifySeller(orderId),
+      isLightning
+        ? d.settleCancelledNotifySellerLightning(orderId)
+        : d.settleCancelledNotifySeller(orderId),
     );
+    if (isLightning) {
+      await autoRefundLightningOrder(ctx, { ...order, status: OrderStatus.Refundable }, { notifySeller: false });
+    }
   }
 }

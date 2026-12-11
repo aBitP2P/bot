@@ -18,6 +18,9 @@ import { LIGHTNING_PAYMENT_TIMEOUT_MS } from "../../config/lightning.js";
 import { OrderStatus, SettlementMethodType } from "../../shared/constants.js";
 import type { Dictionary, OrderRecord } from "../../types.js";
 import { decryptData } from "../../utils/crypto.js";
+import { getParties } from "../../utils/order.js";
+import { notifyUser } from "../../utils/telegram.js";
+import type { Telegram } from "telegraf";
 import { lnd } from "./client.js";
 import { resolvePayoutRequest } from "./invoices.js";
 
@@ -88,7 +91,7 @@ function failure(
  * Garantiza que el hold invoice quede liquidado (revelando la preimagen).
  * Es idempotente: si ya estaba confirmado por un intento previo, no falla.
  */
-async function settleHeldInvoice(
+export async function settleHeldInvoice(
   hash: string,
   secret: string,
 ): Promise<StepResult> {
@@ -377,6 +380,77 @@ export async function settleOrderToBuyer(
   } finally {
     inFlight.delete(orderId);
   }
+}
+
+/**
+ * Intenta pagar automáticamente al comprador de una orden Lightning ya
+ * liberada y notifica el resultado. Pensado para ejecutarse al liberar y al
+ * actualizar la factura de cobro, sin que el comprador use /claim.
+ */
+export async function autoSettleLightningOrder(
+  sender: { telegram: Telegram },
+  order: OrderRecord,
+): Promise<SettleOrderResult> {
+  const result = await settleOrderToBuyer(order.id);
+  const { buyerId } = getParties(order);
+
+  if (!result.ok) {
+    if (
+      result.reason !== "in-progress" &&
+      result.reason !== "already-processed"
+    ) {
+      console.error(
+        `[lightning] auto-pago ${order.id} (${result.reason}):`,
+        result.cause ?? "",
+      );
+      await notifyUser(sender, buyerId ?? undefined, (d) =>
+        mapLightningSettlementError(d, result.reason),
+      );
+    }
+    return result;
+  }
+
+  await notifyUser(sender, buyerId ?? undefined, (d) =>
+    d.lightningPayoutSuccess(result.paymentHash),
+  );
+  return result;
+}
+
+/**
+ * Reembolsa automáticamente al vendedor una orden Lightning que acaba de pasar
+ * a REFUNDABLE y notifica a ambas partes. Si falla, el vendedor puede reintentar
+ * con /claim.
+ */
+export async function autoRefundLightningOrder(
+  sender: { telegram: Telegram },
+  order: OrderRecord,
+  { notifySeller = true }: { notifySeller?: boolean } = {},
+): Promise<RefundOrderResult> {
+  const { sellerId } = getParties(order);
+  const result = await refundOrderToSeller(order.id);
+
+  if (!result.ok) {
+    if (
+      result.reason !== "in-progress" &&
+      result.reason !== "already-processed"
+    ) {
+      console.error(
+        `[lightning] auto-reembolso ${order.id} (${result.reason}):`,
+        result.cause ?? "",
+      );
+      await notifyUser(sender, sellerId ?? undefined, (d) =>
+        mapLightningSettlementError(d, result.reason),
+      );
+    }
+    return result;
+  }
+
+  if (notifySeller) {
+    await notifyUser(sender, sellerId ?? undefined, (d) =>
+      d.lightningRefundSuccess(),
+    );
+  }
+  return result;
 }
 
 /**

@@ -149,13 +149,14 @@ export function registerClaimActions(bot: Telegraf<BotContext>) {
 
     if (
       order.status === OrderStatus.Completed ||
-      order.status === OrderStatus.Refunded
+      order.status === OrderStatus.Refunded ||
+      order.status === OrderStatus.ExternallyCompleted ||
+      order.status === OrderStatus.ExternallyRefunded
     ) {
       await safeRemoveMarkup(ctx);
-      return await ctx.reply(
-        ctx.dict.orderExternallySigned(order.id, order.payoutTxid),
-        { parse_mode: "Markdown" },
-      );
+      return await ctx.reply(ctx.dict.claimAlreadyProcessed, {
+        parse_mode: "Markdown",
+      });
     }
 
     if (
@@ -190,14 +191,19 @@ export function registerClaimActions(bot: Telegraf<BotContext>) {
       },
     );
 
-    if (didTransition) {
+    if (!didTransition) {
       await safeRemoveMarkup(ctx);
+      return await ctx.reply(ctx.dict.claimAlreadyProcessed, {
+        parse_mode: "Markdown",
+      });
+    }
 
-      if (isRefund && buyerId) {
-        await notifyUser(ctx, buyerId, (d) =>
-          d.refundCompletedNotification(order.id),
-        );
-      }
+    await safeRemoveMarkup(ctx);
+
+    if (isRefund && buyerId) {
+      await notifyUser(ctx, buyerId, (d) =>
+        d.refundCompletedNotification(order.id),
+      );
     }
 
     return await ctx.reply(ctx.dict.orderExternallySigned(order.id, spentTxid), {

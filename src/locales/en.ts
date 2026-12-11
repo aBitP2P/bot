@@ -516,6 +516,7 @@ export default {
   psbtSigningLoading: `⏳ *Co-signing and broadcasting to the network...*`,
   claimSuccess: (txid: string) =>
     `🎉 *Withdrawal Successful!*\n\nThe funds are on their way to your wallet.\n🔎 [View TX](${mempoolBaseURL}/tx/${txid})`,
+  claimAlreadyProcessed: "ℹ️ This order has already been processed.",
   askRefundAddress: `📍 Please, send the Bitcoin address where you wish to receive your refund:`,
   refundSuccess: (txid: string) =>
     `🎉 *Refund Successful!*\n\nYour funds are on their way back to your wallet.\n🔎 [View TX](${mempoolBaseURL}/tx/${txid})`,

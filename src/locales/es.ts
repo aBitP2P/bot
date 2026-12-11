@@ -523,6 +523,7 @@ export default {
   psbtSigningLoading: `⏳ *Co-firmando y transmitiendo a la red...*`,
   claimSuccess: (txid: string) =>
     `🎉 *¡Retiro Exitoso!*\n\nLos fondos van camino a tu billetera.\n🔎 [Ver TX](${mempoolBaseURL}/tx/${txid})`,
+  claimAlreadyProcessed: "ℹ️ Esta orden ya fue procesada.",
   askRefundAddress: `📍 Por favor, envía la dirección de Bitcoin a la que deseas recibir tu reembolso:`,
   refundSuccess: (txid: string) =>
     `🎉 *¡Reembolso Exitoso!*\n\nTus fondos van de vuelta a tu billetera.\n🔎 [Ver TX](${mempoolBaseURL}/tx/${txid})`,

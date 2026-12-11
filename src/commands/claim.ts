@@ -4,7 +4,7 @@ import { getLiveMinerFee, checkEscrowFunding, DUST_LIMIT, findSpendingTxid } fro
 import { OrderStatus, SettlementMethodType } from "../shared/constants.js";
 import { buildOrderSelectKeyboard } from "../shared/keyboards.js";
 import { getParties } from "../utils/order.js";
-import { notifyUser, safeDeleteMsg } from "../utils/telegram.js";
+import { notifyUser, safeRemoveMarkup } from "../utils/telegram.js";
 import { getBuyerNetSats, getPartyFeeSats } from "../config/fees.js";
 import {
   mapLightningSettlementError,
@@ -41,7 +41,9 @@ export async function initiateClaim(
   const userId = ctx.from.id;
   const dict = ctx.dict;
 
-  await safeDeleteMsg(ctx);
+  if ("callbackQuery" in ctx && ctx.callbackQuery) {
+    await safeRemoveMarkup(ctx as BotContext);
+  }
 
   const order = await getOrder(orderId);
 

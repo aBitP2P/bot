@@ -34,7 +34,7 @@ export function watchHoldInvoice(
       return;
     }
 
-    if (!notifiedHeld && invoice.is_held && invoice.held > 0) {
+    if (!notifiedHeld && Boolean(invoice.is_held)) {
       notifiedHeld = true;
       await onHeld(order);
     }

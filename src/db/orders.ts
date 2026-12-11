@@ -18,6 +18,7 @@ import { getUser } from "./users.js";
 import {
   publishOrderStatus,
   shouldPublishNip69Transition,
+  type Nip69OrderStatus,
 } from "../services/nostrPublisher.js";
 import type { ResultSetHeader } from "mysql2";
 import {
@@ -159,7 +160,7 @@ export async function tryTransitionOrderStatus(
   fromStatuses: string[],
   toStatus: string,
   extraFields: Partial<typeof orders.$inferInsert> = {},
-  options: { publishNostr?: boolean } = {},
+  options: { publishNostr?: boolean; nostrStatus?: Nip69OrderStatus } = {},
 ): Promise<boolean> {
   const [result] = (await db
     .update(orders)
@@ -174,7 +175,7 @@ export async function tryTransitionOrderStatus(
     shouldPublishNip69Transition(fromStatuses, toStatus);
 
   if (didTransition && shouldPublish) {
-    void publishOrderStatusById(orderId).catch((error) => {
+    void publishOrderStatusById(orderId, options.nostrStatus).catch((error) => {
       console.error(
         `[nostr] No se pudo publicar el estado de la orden ${orderId}:`,
         error,
@@ -185,14 +186,17 @@ export async function tryTransitionOrderStatus(
   return didTransition;
 }
 
-export async function publishOrderStatusById(orderId: string): Promise<void> {
+export async function publishOrderStatusById(
+  orderId: string,
+  nostrStatus?: Nip69OrderStatus,
+): Promise<void> {
   const order = await getOrder(orderId);
   if (!order) return;
 
   const creator = await getUser(order.creatorId);
   if (!creator) return;
 
-  await publishOrderStatus(order, creator);
+  await publishOrderStatus(order, creator, nostrStatus);
 }
 
 /**

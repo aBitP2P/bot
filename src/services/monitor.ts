@@ -581,6 +581,8 @@ async function cancelExpiredPending(bot: Bot, createdBefore: number) {
       order.id,
       [OrderStatus.Pending],
       OrderStatus.Cancelled,
+      {},
+      { nostrStatus: "expired" },
     );
     if (!didCancel) continue;
 

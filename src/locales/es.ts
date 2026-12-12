@@ -225,7 +225,7 @@ export default {
     );
   },
   orderExpiredCancelled: (orderId: string) =>
-    `⌛ *Orden expirada*\n\nTu orden \`${orderId}\` ha superado las 24 horas publicada sin ser tomada. Ha sido cancelada automáticamente y retirada del canal.`,
+    `⌛ *Orden expirada*\n\nTu orden \`${orderId}\` ha superado las 24 horas publicada sin ser tomada. Ha expirado automáticamente y fue retirada del canal.`,
 
   // ─────────────────────────── Matchmaking & Confirmations ───────────────────────────
   orderTaken: "⚠️ Esta orden ya fue tomada por otra persona.",
@@ -319,6 +319,7 @@ export default {
     `⚡ *Fondeo de escrow Requerido*\n\n` +
     `Por favor, envía \`${sats / 100_000_000}\` BTC a la siguiente dirección on-chain:\n\n` +
     `\`${address}\`\n` +
+    `⚠️ *Envía la transacción dentro de los próximos 30 minutos.* No importa si la confirmación tarda más: lo que cuenta es que el envío se realice dentro de ese plazo.\n\n` +
     `Te recomendamos respaldar los datos de este escrow ahora por si los llegas a necesitar. (/backup)\n\n` +
     `_Una vez se confirme la transacción (${formatConfirmations("es")}), los pondremos en contacto. Por favor, asegurate de enviar la cantidad EXACTA, de no ser así, podría requerir atención manual._`,
   askSellerLightningEscrow: (sats: number, invoice: string) =>
@@ -347,6 +348,10 @@ export default {
     "⚠️ Tu orden ha expirado por no completar el depósito a tiempo. Usa /claim para reembolsar los fondos parciales enviados.",
   sellerDidNotFund: (orderId: string) =>
     `⚠️ *El vendedor no depositó*\n\nEl usuario que tomó tu orden \`${orderId}\` no realizó el depósito en el tiempo establecido. Tu oferta ha sido republicada en el canal.`,
+  escrowTimeoutNotifySeller: (orderId: string) =>
+    `⌛ *Orden cancelada*\n\nTu orden \`${orderId}\` fue cancelada porque no se realizó el depósito en el escrow dentro del tiempo establecido.`,
+  escrowTimeoutNotifyBuyer: (orderId: string) =>
+    `⌛ *Orden cancelada*\n\nLa orden \`${orderId}\` fue cancelada porque el vendedor no realizó el depósito en el escrow dentro del tiempo establecido.`,
   partialDepositCancelled:
     "❌ Has cancelado la orden con un depósito parcial. Usa /claim para solicitar el reembolso de los fondos enviados.",
   orderCancelledSellerFunding: `❌ *Orden cancelada*\n\nEl vendedor no completó el depósito correctamente dentro del límite de envíos permitidos. La orden ha sido cancelada automáticamente y los fondos le serán reembolsados a su dueño.`,

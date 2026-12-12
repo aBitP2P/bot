@@ -12,6 +12,7 @@ import {
   getOrder,
   getUserOrders,
   publishOrderStatusById,
+  saveEscrowSnapshot,
   setFiatAmountLocked,
   setTakerAndAmount,
   tryTransitionOrderStatus,
@@ -28,7 +29,7 @@ import {
   stripMarkdown,
 } from "../utils/format.js";
 import { notifyUser, safeDeleteMsg } from "../utils/telegram.js";
-import { orderNeedsActionFrom } from "../utils/order.js";
+import { orderNeedsActionFrom, getParties } from "../utils/order.js";
 import {
   OrderStatus,
   SettlementMethodType,
@@ -40,6 +41,17 @@ export async function resetOrderToPendingSilently(
   allowedFromStatuses: string[] = [OrderStatus.WaitingTakerConfirmation],
   options: { publishNostr?: boolean } = {},
 ) {
+  // Guardamos una copia del escrow antes de limpiarlo: si el depósito entró
+  // justo en el timeout, los sats quedan en la dirección vieja.
+  const current = await getOrder(orderId);
+  if (
+    current?.escrowAddress &&
+    allowedFromStatuses.includes(current.status)
+  ) {
+    const { sellerId } = getParties(current);
+    await saveEscrowSnapshot(current, sellerId);
+  }
+
   return tryTransitionOrderStatus(
     orderId,
     allowedFromStatuses,

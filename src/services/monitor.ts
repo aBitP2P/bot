@@ -10,7 +10,7 @@ import {
 } from "../types.js";
 import { getUser } from "../db/users.js";
 import {
-  deleteStaleCancelledOrders,
+  deleteStaleOrders,
   getOrder,
   tryTransitionOrderStatus,
 } from "../db/orders.js";
@@ -533,7 +533,7 @@ export function startCancelledOrdersCleanup() {
 
   const cleanup = async () => {
     try {
-      const deleted = await deleteStaleCancelledOrders(
+      const deleted = await deleteStaleOrders(
         Date.now() - retentionMs,
       );
       if (deleted > 0) {
@@ -580,7 +580,7 @@ async function cancelExpiredPending(bot: Bot, createdBefore: number) {
     const didCancel = await tryTransitionOrderStatus(
       order.id,
       [OrderStatus.Pending],
-      OrderStatus.Cancelled,
+      OrderStatus.Expired,
       {},
       { nostrStatus: "expired" },
     );
@@ -718,11 +718,13 @@ export async function cancelExpiredEscrow({
     );
     if (!didCancel) return;
     await notifyUser(bot, order.creatorId, (d) =>
-      d.makerTimeoutNotifyMaker(order.id),
+      d.escrowTimeoutNotifySeller(order.id),
     );
-    await notifyUser(bot, order.takerId!, (d) =>
-      d.makerTimeoutNotifyTaker(order.id),
-    );
+    if (order.takerId) {
+      await notifyUser(bot, order.takerId, (d) =>
+        d.escrowTimeoutNotifyBuyer(order.id),
+      );
+    }
     return;
   }
 

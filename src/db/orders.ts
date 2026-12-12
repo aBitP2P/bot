@@ -13,7 +13,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { db } from "./index.js";
-import { orderRatings, orders } from "./schema.js";
+import { escrowSnapshots, orderRatings, orders } from "./schema.js";
 import { getUser } from "./users.js";
 import {
   publishOrderStatus,
@@ -40,6 +40,40 @@ export async function getOrder(orderId: string) {
   return result[0];
 }
 
+/**
+ * Guarda una copia de las coordenadas del escrow antes de limpiarlas al
+ * republicar una orden. `sellerId` se captura en ese momento porque el taker
+ * puede cambiar en la próxima republicación. Idempotente por (orden, dirección).
+ */
+export async function saveEscrowSnapshot(
+  order: Pick<
+    typeof orders.$inferSelect,
+    | "id"
+    | "escrowAddress"
+    | "witnessScript"
+    | "escrowIndex"
+    | "buyerXpub"
+    | "sellerXpub"
+  >,
+  sellerId: number | null,
+): Promise<void> {
+  if (!order.escrowAddress) return;
+
+  await db
+    .insert(escrowSnapshots)
+    .ignore()
+    .values({
+      orderId: order.id,
+      sellerId,
+      escrowAddress: order.escrowAddress,
+      witnessScript: order.witnessScript,
+      escrowIndex: order.escrowIndex,
+      buyerXpub: order.buyerXpub,
+      sellerXpub: order.sellerXpub,
+      createdAt: Date.now(),
+    });
+}
+
 export async function getUserOrders(
   userId: number,
   options?: { forBackup?: boolean },
@@ -56,6 +90,7 @@ export async function getUserOrders(
           OrderStatus.Refunded,
           OrderStatus.ExternallyCompleted,
           OrderStatus.ExternallyRefunded,
+          OrderStatus.Expired,
         ]),
         !options?.forBackup
           ? or(
@@ -105,14 +140,14 @@ export async function getOrdersCreatedBy(userId: number) {
     );
 }
 
-export async function deleteStaleCancelledOrders(
+export async function deleteStaleOrders(
   updatedBefore: number,
 ): Promise<number> {
   const [result] = (await db
     .delete(orders)
     .where(
       and(
-        eq(orders.status, OrderStatus.Cancelled),
+        inArray(orders.status, [OrderStatus.Cancelled, OrderStatus.Expired]),
         lte(orders.updatedAt, updatedBefore),
         isNull(orders.buyerAddress),
         isNull(orders.refundAddress),

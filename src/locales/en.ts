@@ -225,7 +225,7 @@ export default {
     );
   },
   orderExpiredCancelled: (orderId: string) =>
-    `⌛ *Order expired*\n\nYour order \`${orderId}\` has exceeded the 24-hour limit without being taken. It has been automatically cancelled and removed from the channel.`,
+    `⌛ *Order expired*\n\nYour order \`${orderId}\` has exceeded the 24-hour limit without being taken. It has expired automatically and was removed from the channel.`,
 
   // ─────────────────────────── Matchmaking & Confirmations ───────────────────────────
   orderTaken: "⚠️ This order has already been taken by someone else.",
@@ -319,6 +319,7 @@ export default {
     `⚡ *Escrow Funding Required*\n\n` +
     `Please, send \`${sats / 100_000_000}\` BTC to the following on-chain address:\n\n` +
     `\`${address}\`\n` +
+    `⚠️ *Send the transaction within the next 30 minutes.* It does not matter if confirmation takes longer: what matters is that the transaction is sent within that window.\n\n` +
     `We recommend backing up this escrow data now in case you need it. (/backup)\n\n` +
     `_Once the transaction is confirmed (${formatConfirmations("en")}), we will put you in contact. Please make sure to send the EXACT amount, otherwise, it might require manual attention._`,
   askSellerLightningEscrow: (sats: number, invoice: string) =>
@@ -347,6 +348,10 @@ export default {
     "⚠️ Your order has expired because the deposit was not completed on time. Use /claim to refund the partial funds sent.",
   sellerDidNotFund: (orderId: string) =>
     `⚠️ *Seller did not deposit*\n\nThe user who took your order \`${orderId}\` did not make the deposit within the established time limit. Your offer has been reposted in the channel.`,
+  escrowTimeoutNotifySeller: (orderId: string) =>
+    `⌛ *Order cancelled*\n\nYour order \`${orderId}\` was cancelled because the escrow deposit was not made within the established time limit.`,
+  escrowTimeoutNotifyBuyer: (orderId: string) =>
+    `⌛ *Order cancelled*\n\nOrder \`${orderId}\` was cancelled because the seller did not make the escrow deposit within the established time limit.`,
   partialDepositCancelled:
     "❌ You have cancelled the order with a partial deposit. Use /claim to request a refund of the funds sent.",
   orderCancelledSellerFunding: `❌ *Order cancelled*\n\nThe seller did not complete the deposit correctly within the allowed transaction limit. The order has been automatically cancelled, and the funds will be refunded to their owner.`,

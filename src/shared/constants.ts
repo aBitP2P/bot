@@ -5,6 +5,7 @@ export const Strings = {
 
 export const OrderStatus = {
   Pending: "PENDING",
+  Expired: "EXPIRED",
   WaitingTakerConfirmation: "WAITING_TAKER_CONFIRMATION",
   WaitingMakerConfirmation: "WAITING_MAKER_CONFIRMATION",
   WaitingEscrow: "WAITING_ESCROW",
@@ -37,6 +38,7 @@ export const getSettlementMethodLabel = (method?: string | null) =>
   (method && SettlementMethodLabel[method]) || "";
 
 export const TERMINAL_STATUSES = [
+  OrderStatus.Expired,
   OrderStatus.Releasable,
   OrderStatus.Refundable,
   OrderStatus.Completed,
@@ -64,6 +66,7 @@ export const OrderStatusLabelsES: Record<string, string> = {
   [OrderStatus.Completed]: "✅ Completada",
   [OrderStatus.Refunded]: "↩️ Reembolsada",
   [OrderStatus.Cancelled]: "❌ Cancelada",
+  [OrderStatus.Expired]: "⌛ Expirada",
 };
 
 export const OrderStatusLabelsEN: Record<string, string> = {
@@ -83,6 +86,7 @@ export const OrderStatusLabelsEN: Record<string, string> = {
   [OrderStatus.Completed]: "✅ Completed",
   [OrderStatus.Refunded]: "↩️ Refunded",
   [OrderStatus.Cancelled]: "❌ Cancelled",
+  [OrderStatus.Expired]: "⌛ Expired",
 };
 
 export const OrderStatusLabelsPT: Record<string, string> = {
@@ -102,6 +106,7 @@ export const OrderStatusLabelsPT: Record<string, string> = {
   [OrderStatus.Completed]: "✅ Concluída",
   [OrderStatus.Refunded]: "↩️ Reembolsada",
   [OrderStatus.Cancelled]: "❌ Cancelada",
+  [OrderStatus.Expired]: "⌛ Expirada",
 };
 
 const FiatEmojis: Record<string, string> = {

@@ -39,6 +39,7 @@ const STATUS_MAP: Record<string, Nip69OrderStatus> = {
   [OrderStatus.Cancelled]: "canceled",
   [OrderStatus.Refunded]: "canceled",
   [OrderStatus.ExternallyRefunded]: "canceled",
+  [OrderStatus.Expired]: "expired"
 };
 
 const PENDING_EXPIRY_MS = 24 * 60 * 60 * 1000;

@@ -70,6 +70,28 @@ export const orders = mysqlTable("orders", {
   index("taker_idx").on(table.takerId),
 ]);
 
+/**
+ * Copia de las coordenadas de un escrow antes de republicar una orden.
+ * Sirve para poder recuperar fondos que hayan quedado en la dirección vieja si
+ * el depósito entró justo en el timeout. Se guarda el `sellerId` al momento de
+ * crear el snapshot para saber a quién pertenece aunque el taker cambie.
+ */
+export const escrowSnapshots = mysqlTable("escrow_snapshots", {
+  id: int("id").autoincrement().primaryKey(),
+  orderId: varchar("order_id", { length: 64 }).notNull(),
+  sellerId: bigint("seller_id", { mode: "number" }),
+  escrowAddress: varchar("escrow_address", { length: 255 }).notNull(),
+  witnessScript: text("witness_script"),
+  escrowIndex: int("escrow_index"),
+  buyerXpub: text("buyer_xpub"),
+  sellerXpub: text("seller_xpub"),
+  createdAt: bigint("created_at", { mode: "number" }).notNull().$defaultFn(() => Date.now()),
+}, (table) => [
+  uniqueIndex("unique_escrow_snapshot_idx").on(table.orderId, table.escrowAddress),
+  index("escrow_snapshot_order_idx").on(table.orderId),
+  index("escrow_snapshot_seller_idx").on(table.sellerId),
+]);
+
 export const counters = mysqlTable('counters', {
   name: varchar('name', { length: 255 }).primaryKey(),
   value: int('value').notNull().default(0),

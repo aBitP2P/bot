@@ -1,7 +1,7 @@
 import { SettlementMethodType } from "../shared/constants.js";
 
 export const ratesCache = new Map<string, { rate: number; timestamp: number }>();
-const CACHE_TTL_MS = 60 * 1000;
+const CACHE_TTL_MS = 10 * 1000;
 /** Mínimo de sats para órdenes con liquidación Lightning. */
 export const MIN_SATS = 1000;
 /** Mínimo de sats para órdenes on-chain. */

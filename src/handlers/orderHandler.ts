@@ -241,7 +241,7 @@ export async function handleTakeOrder(ctx: CallbackContext, orderId: string) {
 
   await safeDeleteMsg(ctx);
   await ctx.answerCbQuery();
-  void publishOrderStatusById(orderId).catch((error) => {
+  await publishOrderStatusById(orderId).catch((error) => {
     console.error(
       `[nostr] No se pudo publicar el estado de la orden ${orderId}:`,
       error,

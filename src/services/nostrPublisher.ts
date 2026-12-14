@@ -47,6 +47,45 @@ const PENDING_EXPIRY_MS = 24 * 60 * 60 * 1000;
 const pool = new SimplePool();
 let warnedMissingConfig = false;
 
+function readPositiveIntEnv(name: string, fallback: number): number {
+  const value = Number(process.env[name]);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
+}
+
+function getPublishTimeoutMs(): number {
+  return readPositiveIntEnv("NOSTR_PUBLISH_TIMEOUT_MS", 4_000);
+}
+
+function getPublishRetries(): number {
+  return readPositiveIntEnv("NOSTR_PUBLISH_RETRIES", 2);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+type RelayPublishResult = {
+  relay: string;
+  ok: boolean;
+  reason?: unknown;
+};
+
+async function publishToRelays(
+  event: ReturnType<typeof finalizeEvent>,
+  relays: string[],
+): Promise<RelayPublishResult[]> {
+  const promises = pool.publish(relays, event, {
+    maxWait: getPublishTimeoutMs(),
+  });
+  const settled = await Promise.allSettled(promises);
+
+  return settled.map((result, index) => ({
+    relay: relays[index]!,
+    ok: result.status === "fulfilled",
+    reason: result.status === "rejected" ? result.reason : undefined,
+  }));
+}
+
 export function isNostrPublishingEnabled(): boolean {
   const value = process.env.NOSTR_ENABLED?.trim().toLowerCase();
   return value === "true" || value === "1";
@@ -146,23 +185,39 @@ export async function publishOrderStatus(
       buildNip69OrderEvent(order, creator, status),
       secretKey,
     );
-    const results = await Promise.allSettled(
-      pool.publish(relays, event, { maxWait: 10_000 }),
-    );
-    const accepted = results.filter(
-      (result) => result.status === "fulfilled",
-    ).length;
 
-    if (accepted === 0) {
+    const maxAttempts = getPublishRetries() + 1;
+    const accepted = new Set<string>();
+    let pending = [...relays];
+    let lastFailures: RelayPublishResult[] = [];
+
+    for (let attempt = 1; attempt <= maxAttempts && pending.length > 0; attempt++) {
+      lastFailures = await publishToRelays(event, pending);
+      for (const result of lastFailures) {
+        if (result.ok) accepted.add(result.relay);
+      }
+      pending = lastFailures
+        .filter((result) => !result.ok)
+        .map((result) => result.relay);
+
+      if (pending.length > 0 && attempt < maxAttempts) {
+        await sleep(250 * 2 ** (attempt - 1));
+      }
+    }
+
+    if (accepted.size === 0) {
       console.error(
-        `[nostr] Ningún relay aceptó el evento de la orden ${order.id}.`,
+        `[nostr] Ningún relay aceptó el evento de la orden ${order.id} tras ` +
+          `${maxAttempts} intento(s): ${describeRelayFailures(lastFailures)}`,
       );
       return null;
     }
 
-    if (accepted < relays.length) {
+    if (pending.length > 0) {
       console.warn(
-        `[nostr] Evento de la orden ${order.id} aceptado por ${accepted}/${relays.length} relays.`,
+        `[nostr] Evento de la orden ${order.id} aceptado por ` +
+          `${accepted.size}/${relays.length} relays; fallaron: ` +
+          `${describeRelayFailures(lastFailures)}`,
       );
     }
 
@@ -171,6 +226,19 @@ export async function publishOrderStatus(
     console.error(`[nostr] Error publicando la orden ${order.id}:`, error);
     return null;
   }
+}
+
+function describeRelayFailures(results: RelayPublishResult[]): string {
+  return results
+    .filter((result) => !result.ok)
+    .map((result) => {
+      const reason =
+        result.reason instanceof Error
+          ? result.reason.message
+          : String(result.reason ?? "error");
+      return `${result.relay} (${reason.slice(0, 120)})`;
+    })
+    .join(", ");
 }
 
 export function closeNostrPublisher(): void {

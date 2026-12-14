@@ -58,7 +58,7 @@ export async function publishOrderToChannel(
 
   const fullOrder = publishNostr ? await getOrder(order.id) : null;
   if (fullOrder) {
-    void publishOrderStatus(fullOrder, creator).catch((error) => {
+    await publishOrderStatus(fullOrder, creator).catch((error) => {
       console.error(
         `[nostr] No se pudo publicar la orden ${order.id}:`,
         error,

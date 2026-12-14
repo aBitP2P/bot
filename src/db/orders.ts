@@ -16,6 +16,7 @@ import { db } from "./index.js";
 import { escrowSnapshots, orderRatings, orders } from "./schema.js";
 import { getUser } from "./users.js";
 import {
+  isNostrPublishingEnabled,
   publishOrderStatus,
   shouldPublishNip69Transition,
   type Nip69OrderStatus,
@@ -220,7 +221,7 @@ export async function tryTransitionOrderStatus(
     shouldPublishNip69Transition(fromStatuses, toStatus);
 
   if (didTransition && shouldPublish) {
-    void publishOrderStatusById(orderId, options.nostrStatus).catch((error) => {
+    await publishOrderStatusById(orderId, options.nostrStatus).catch((error) => {
       console.error(
         `[nostr] No se pudo publicar el estado de la orden ${orderId}:`,
         error,
@@ -234,14 +235,16 @@ export async function tryTransitionOrderStatus(
 export async function publishOrderStatusById(
   orderId: string,
   nostrStatus?: Nip69OrderStatus,
-): Promise<void> {
+): Promise<string | null> {
+  if (!isNostrPublishingEnabled()) return null;
+
   const order = await getOrder(orderId);
-  if (!order) return;
+  if (!order) return null;
 
   const creator = await getUser(order.creatorId);
-  if (!creator) return;
+  if (!creator) return null;
 
-  await publishOrderStatus(order, creator, nostrStatus);
+  return publishOrderStatus(order, creator, nostrStatus);
 }
 
 /**

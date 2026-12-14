@@ -195,13 +195,23 @@ export async function tryTransitionOrderStatus(
   fromStatuses: string[],
   toStatus: string,
   extraFields: Partial<typeof orders.$inferInsert> = {},
-  options: { publishNostr?: boolean; nostrStatus?: Nip69OrderStatus } = {},
+  options: {
+    publishNostr?: boolean;
+    nostrStatus?: Nip69OrderStatus;
+    expectedTakerId?: number | null | undefined;
+  } = {},
 ): Promise<boolean> {
   const [result] = (await db
     .update(orders)
     .set({ status: toStatus, updatedAt: Date.now(), ...extraFields })
     .where(
-      and(eq(orders.id, orderId), inArray(orders.status, fromStatuses)),
+      and(
+        eq(orders.id, orderId),
+        inArray(orders.status, fromStatuses),
+        ...(options.expectedTakerId != null
+          ? [eq(orders.takerId, options.expectedTakerId)]
+          : []),
+      ),
     )) as unknown as [ResultSetHeader];
 
   const didTransition = result.affectedRows > 0;

@@ -106,6 +106,7 @@ export async function handleOrderCancelledRepublish(
   ctx: CallbackContext | CommandContext | BotContext,
   orderId: string,
   customMessage?: string,
+  expectedTakerId?: number | null,
 ) {
   const didReset = await tryTransitionOrderStatus(
     orderId,
@@ -123,6 +124,7 @@ export async function handleOrderCancelledRepublish(
       cancelRequestedBy: null,
       createdAt: Date.now(),
     },
+    { expectedTakerId },
   );
 
   if (!didReset) {
@@ -306,6 +308,7 @@ export async function proceedAfterTakerAmount(
       ctx,
       order.id,
       ctx.dict.priceApiErrorRepublish,
+      ctx.user.telegramId,
     );
   }
 
@@ -325,6 +328,7 @@ export async function proceedAfterTakerAmount(
         ctx,
         order.id,
         dict.priceApiErrorRepublish,
+        ctx.user.telegramId,
       );
     }
     await requestBuyerPayoutDetails(ctx, order, estimatedSats);
@@ -412,6 +416,7 @@ export async function handleMakerConfirm(
         ctx,
         orderId,
         dict.priceApiErrorRepublish,
+        order.takerId!,
       );
     }
 

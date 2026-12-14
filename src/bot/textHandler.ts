@@ -76,8 +76,9 @@ export function registerTextHandler(bot: Telegraf<BotContext>) {
         });
       }
 
-      await setFiatAmountLocked(order.id, inputAmount);
+      const didLock = await setFiatAmountLocked(order.id, ctx.from.id, inputAmount);
       ctx.session.awaitingAmountForOrder = undefined;
+      if (!didLock) return ctx.reply(dict.invalidOrderStatus);
 
       return proceedAfterTakerAmount(ctx, {
         ...order,

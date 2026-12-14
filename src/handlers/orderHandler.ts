@@ -36,6 +36,9 @@ import {
   getSettlementMethodLabel,
 } from "../shared/constants.js";
 import { getBuyerNetSats } from "../config/fees.js";
+
+const takingOrderByUser = new Set<number>();
+
 export async function resetOrderToPendingSilently(
   orderId: string,
   allowedFromStatuses: string[] = [OrderStatus.WaitingTakerConfirmation],
@@ -169,25 +172,34 @@ export async function handleTakeOrder(ctx: CallbackContext, orderId: string) {
     return ctx.answerCbQuery();
   }
 
-  const activeOrders = await getUserOrders(takerId);
-  const isBusy = activeOrders.some(
-    (o) => o.takerId === takerId && orderNeedsActionFrom(o, takerId),
-  );
-  if (isBusy)
+  if (takingOrderByUser.has(takerId)) {
     return ctx.answerCbQuery(dict.alreadyHaveActiveOrder, { show_alert: true });
+  }
 
-  // CAS: si dos usuarios tocan "Tomar Orden" casi simultáneamente sobre la
-  // misma orden PENDING, solo uno de los dos UPDATE afecta realmente la fila;
-  // el otro ve 0 cambios y se le informa que ya fue tomada, en vez de que su
-  // takerId pise silenciosamente al primero.
-  const didTake = await tryTransitionOrderStatus(
-    orderId,
-    [OrderStatus.Pending],
-    OrderStatus.WaitingTakerConfirmation,
-    { takerId },
-    { publishNostr: false },
-  );
-  if (!didTake) return ctx.answerCbQuery(dict.orderTaken, { show_alert: true });
+  takingOrderByUser.add(takerId);
+  try {
+    const activeOrders = await getUserOrders(takerId);
+    const isBusy = activeOrders.some(
+      (o) => o.takerId === takerId && orderNeedsActionFrom(o, takerId),
+    );
+    if (isBusy)
+      return ctx.answerCbQuery(dict.alreadyHaveActiveOrder, { show_alert: true });
+
+    // CAS: si dos usuarios presionan "Tomar Orden" casi simultáneamente sobre la
+    // misma orden PENDING, solo uno de los dos UPDATE afecta realmente la fila;
+    // el otro ve 0 cambios y se le informa que ya fue tomada, en vez de que su
+    // takerId pise silenciosamente al primero.
+    const didTake = await tryTransitionOrderStatus(
+      orderId,
+      [OrderStatus.Pending],
+      OrderStatus.WaitingTakerConfirmation,
+      { takerId },
+      { publishNostr: false },
+    );
+    if (!didTake) return ctx.answerCbQuery(dict.orderTaken, { show_alert: true });
+  } finally {
+    takingOrderByUser.delete(takerId);
+  }
 
   const typeText =
     order.type === "SELL"
@@ -254,12 +266,9 @@ export async function handleTakerConfirm(ctx: BotContext, orderId: string) {
   }
 
   const exactAmount = parseFloat(order.amountFiat);
-  await setFiatAmountLocked(orderId, exactAmount);
-
-  await proceedAfterTakerAmount(ctx, {
-    ...order,
-    fiatAmountLocked: exactAmount,
-  });
+  const didLock = await setFiatAmountLocked(orderId, takerId, exactAmount);
+  if (!didLock) return;
+  await proceedAfterTakerAmount(ctx, { ...order, fiatAmountLocked: exactAmount });
 }
 
 async function requestBuyerPayoutDetails(
@@ -300,7 +309,8 @@ export async function proceedAfterTakerAmount(
     );
   }
 
-  await setTakerAndAmount(order.id, ctx.user.telegramId, baseSats);
+  const didUpdate = await setTakerAndAmount(order.id, ctx.user.telegramId, baseSats);
+  if (!didUpdate) return ctx.reply(ctx.dict.invalidOrderStatus);
 
   order.amountSats = baseSats;
 

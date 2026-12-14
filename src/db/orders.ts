@@ -253,22 +253,34 @@ export async function tryConditionalUpdate(
   return result.affectedRows > 0;
 }
 
-export async function setFiatAmountLocked(orderId: string, amount: number) {
-  await db
-    .update(orders)
-    .set({ fiatAmountLocked: amount })
-    .where(eq(orders.id, orderId));
+export async function setFiatAmountLocked(
+  orderId: string,
+  takerId: number,
+  amount: number,
+): Promise<boolean> {
+  return tryConditionalUpdate(
+    orderId,
+    and(
+      eq(orders.status, OrderStatus.WaitingTakerConfirmation),
+      eq(orders.takerId, takerId),
+    ),
+    { fiatAmountLocked: amount },
+  );
 }
 
 export async function setTakerAndAmount(
   orderId: string,
   takerId: number,
   amountSats: number,
-) {
-  await db
-    .update(orders)
-    .set({ takerId, amountSats })
-    .where(eq(orders.id, orderId));
+): Promise<boolean> {
+  return tryConditionalUpdate(
+    orderId,
+    and(
+      eq(orders.status, OrderStatus.WaitingTakerConfirmation),
+      eq(orders.takerId, takerId),
+    ),
+    { amountSats },
+  );
 }
 
 export async function setChannelMessageId(orderId: string, messageId: number) {

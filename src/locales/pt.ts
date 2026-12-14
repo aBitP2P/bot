@@ -331,7 +331,7 @@ export default {
     `_Esta é uma fatura de retenção (hold invoice): o pagamento ficará bloqueado na sua carteira e só será liquidado depois que o comprador confirmar a operação. Se a ordem for cancelada, o pagamento é liberado automaticamente._`,
   escrowUnconfirmed: (escrowAddress: string) =>
     `⏳ *Transação detectada na rede.*\n\n` +
-    `[Ver no explorador](${mempoolBaseURL}/address/${escrowAddress}) \n` +
+    `[Ver endereço na mempool](${mempoolBaseURL}/address/${escrowAddress})\n\n` +
     `_Aguardando ${formatConfirmations("pt")} para prosseguir com segurança com a ordem..._`,
   escrowFundingFailed: (
     utxoCount: number,
@@ -339,7 +339,7 @@ export default {
     expectedSats: number,
     orderId: string,
   ) =>
-    `❌ *Falha no depósito*\n\n${utxoCount} depósitos foram detectados, mas o valor ainda está abaixo do esperado (${totalFundedSats / 100_000_000} BTC recebidos de ${expectedSats / 100_000_000} BTC necessários). O limite máximo é de 2 transações.\n\nA ordem foi cancelada. Execute \`/claim ${orderId}\` para solicitar o reembolso dos seus fundos.`,
+    `❌ *Falha no depósito*\n\n${utxoCount} depósitos foram detectados, mas o valor ainda está abaixo do esperado (${totalFundedSats / 100_000_000} BTC recebidos de ${expectedSats / 100_000_000} BTC necessários). O limite máximo é de 2 UTXOs, então não envie mais fundos.\n\nA ordem passou para reembolso. Quando os depósitos confirmarem, você poderá solicitar com \`/claim ${orderId}\`.`,
   incompleteFunding: (
     totalFundedSats: number,
     expectedSats: number,
@@ -356,17 +356,15 @@ export default {
     `⌛ *Ordem cancelada*\n\nA ordem \`${orderId}\` foi cancelada porque o vendedor não realizou o depósito no escrow dentro do prazo estabelecido.`,
   partialDepositCancelled:
     "❌ Você cancelou a ordem com um depósito parcial. Use /claim para solicitar o reembolso dos fundos enviados.",
-  orderCancelledSellerFunding: `❌ *Ordem cancelada*\n\nO vendedor não concluiu o depósito corretamente dentro do limite de transações permitido. A ordem foi cancelada automaticamente, e os fundos serão reembolsados ao seu proprietário.`,
-  escrowTooManyUtxos: (utxoCount: number, orderId: string) =>
-    `❌ *Depósito inválido*\n\nForam detectados ${utxoCount} depósitos, mas o máximo permitido é 2. A ordem não continuará; após a confirmação dos fundos, você poderá solicitar o reembolso com \`/claim ${orderId}\`.`,
+  orderCancelledSellerFunding: `❌ *Ordem não concluída*\n\nO vendedor não concluiu o depósito corretamente dentro do limite de 2 UTXOs permitido. A ordem passou para reembolso e você já pode pegar outra ordem.`,
   orderCancelledTransactionDisappeared:
     "❌ *Ordem cancelada*\n\nA transação desapareceu da rede (RBF ou foi removida da mempool).",
   orderCancelledSellerDepositReverted:
     "❌ *Ordem cancelada*\n\nO depósito do vendedor foi revertido ou desapareceu da rede.",
   tamperingDetected:
-    "❌ *Manipulação detectada*\n\nFoi detectada uma reversão parcial dos fundos na rede. A ordem foi cancelada. Execute /claim para recuperar o saldo restante no escrow.",
+    "❌ *Manipulação detectada*\n\nFoi detectada uma reversão parcial dos fundos na rede. A ordem passou para reembolso; execute /claim para recuperar o saldo restante no escrow.",
   orderCancelledDepositAltered:
-    "❌ *Ordem cancelada*\n\nO depósito foi alterado na rede antes de ser confirmado. O acordo foi abortado para sua segurança.",
+    "❌ *Ordem não concluída*\n\nO depósito foi alterado na rede antes de ser confirmado. A ordem passou para reembolso e você já pode pegar outra ordem.",
   escrowConfirmedBuyer: (sellerContact: string, orderId: string) =>
     `✅ *Escrow financiado e confirmado!*\n\n` +
     `Os fundos estão protegidos no cofre seguro.\n\n` +
@@ -553,6 +551,7 @@ export default {
     "👉 Selecione a ordem que deseja cancelar. Você pode ver os detalhes usando /listorders",
   cancelNotAllowed: `❌ Você não pode cancelar a ordem neste status. Se o pagamento já foi enviado, deverá abrir uma disputa.`,
   cancelUnconfirmed: `⏳ A ordem possui uma transação não confirmada na rede. Você precisa aguardar ${formatConfirmations("pt")} antes de iniciar um cancelamento.`,
+  claimUnconfirmed: `⏳ A ordem possui depósitos ainda não confirmados na rede. Quando confirmarem, você poderá solicitar o reembolso com /claim.`,
   cancelAlreadyRequested: `⏳ Você já solicitou o cancelamento. Aguardando que sua contraparte aceite e assine.`,
   cancelOnlySeller: `❌ Somente o vendedor pode cancelar a ordem neste status.`,
   cancelAddressWait:

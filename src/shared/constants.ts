@@ -28,6 +28,8 @@ export const SettlementMethodType = {
   Lightning: "LIGHTNING"
 }
 
+export const MAX_ESCROW_UTXOS = 2;
+
 /** Etiqueta visual por red. Es igual en todos los idiomas. */
 export const SettlementMethodLabel: Record<string, string> = {
   [SettlementMethodType.OnChain]: "⛓️ On-Chain",

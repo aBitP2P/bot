@@ -329,7 +329,7 @@ export default {
     `_This is a hold invoice: the payment will be locked in your wallet and will not be settled until the buyer confirms the trade. If the order is cancelled, the payment is released automatically._`,
   escrowUnconfirmed: (escrowAddress: string) =>
     `⏳ *Transaction detected on the network.*\n\n` +
-    `[View in explorer](${mempoolBaseURL}/address/${escrowAddress})\n` +
+    `[View address in mempool](${mempoolBaseURL}/address/${escrowAddress})\n\n` +
     `_Waiting for ${formatConfirmations("en")} to proceed safely..._`,
   escrowFundingFailed: (
     utxoCount: number,
@@ -337,7 +337,7 @@ export default {
     expectedSats: number,
     orderId: string,
   ) =>
-    `❌ *Funding failed*\n\n${utxoCount} deposits have been detected, but the amount is still below the expected amount (${totalFundedSats / 100_000_000} BTC received out of ${expectedSats / 100_000_000} BTC required). The maximum limit is 2 transactions.\n\nThe order has been cancelled. Run \`/claim ${orderId}\` to request a refund of your funds.`,
+    `❌ *Funding failed*\n\n${utxoCount} deposits have been detected, but the amount is still below the expected amount (${totalFundedSats / 100_000_000} BTC received out of ${expectedSats / 100_000_000} BTC required). The maximum limit is 2 UTXOs, so do not send more funds.\n\nThe order is now refundable. Once the deposits confirm, you can claim with \`/claim ${orderId}\`.`,
   incompleteFunding: (
     totalFundedSats: number,
     expectedSats: number,
@@ -354,17 +354,15 @@ export default {
     `⌛ *Order cancelled*\n\nOrder \`${orderId}\` was cancelled because the seller did not make the escrow deposit within the established time limit.`,
   partialDepositCancelled:
     "❌ You have cancelled the order with a partial deposit. Use /claim to request a refund of the funds sent.",
-  orderCancelledSellerFunding: `❌ *Order cancelled*\n\nThe seller did not complete the deposit correctly within the allowed transaction limit. The order has been automatically cancelled, and the funds will be refunded to their owner.`,
-  escrowTooManyUtxos: (utxoCount: number, orderId: string) =>
-    `❌ *Invalid funding*\n\n${utxoCount} deposits were detected, but the maximum allowed is 2. The order will not continue; once the funds are confirmed, you can claim the refund with \`/claim ${orderId}\`.`,
+  orderCancelledSellerFunding: `❌ *Order not completed*\n\nThe seller did not complete the deposit correctly within the allowed 2 UTXO limit. The order is now refundable and you can take another order.`,
   orderCancelledTransactionDisappeared:
     "❌ *Order cancelled*\n\nThe transaction has disappeared from the network (RBF or removed from the mempool).",
   orderCancelledSellerDepositReverted:
     "❌ *Order cancelled*\n\nThe seller's deposit was reverted or disappeared from the network.",
   tamperingDetected:
-    "❌ *Tampering detected*\n\nA partial reversal of the funds on the network was detected. The order has been cancelled. Run /claim to recover the remaining balance in escrow.",
+    "❌ *Tampering detected*\n\nA partial reversal of the funds on the network was detected. The order is now refundable; run /claim to recover the remaining balance in escrow.",
   orderCancelledDepositAltered:
-    "❌ *Order cancelled*\n\nThe deposit was altered on the network before being confirmed. The agreement has been aborted for your safety.",
+    "❌ *Order not completed*\n\nThe deposit was altered on the network before being confirmed. The order is now refundable and you can take another order.",
   escrowConfirmedBuyer: (sellerContact: string, orderId: string) =>
     `✅ *Escrow Funded and Confirmed!*\n\n` +
     `The funds are secured in the secure vault.\n\n` +
@@ -549,6 +547,7 @@ export default {
     "👉 Select the order you want to cancel, you can check details by using /listorders",
   cancelNotAllowed: `❌ You cannot cancel the order in this state. If the payment was already sent, you must open a dispute.`,
   cancelUnconfirmed: `⏳ The order has an unconfirmed transaction on the network. You must wait for ${formatConfirmations("en")} before initiating a cancellation.`,
+  claimUnconfirmed: `⏳ The order has deposits that are still unconfirmed on the network. Once they confirm, you can claim the refund with /claim.`,
   cancelAlreadyRequested: `⏳ You have already requested the cancellation. Waiting for your counterparty to accept and sign.`,
   cancelOnlySeller: `❌ Only the seller can cancel the order in this state.`,
   cancelAddressWait:

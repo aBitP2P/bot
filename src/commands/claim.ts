@@ -5,7 +5,7 @@ import { OrderStatus, SettlementMethodType } from "../shared/constants.js";
 import { buildOrderSelectKeyboard } from "../shared/keyboards.js";
 import { getParties } from "../utils/order.js";
 import { safeRemoveMarkup } from "../utils/telegram.js";
-import { getBuyerNetSats, getPartyFeeSats } from "../config/fees.js";
+import { getBuyerNetSats, getPartyFeeSats, getSellerDepositSats } from "../config/fees.js";
 import {
   mapLightningSettlementError,
   refundOrderToSeller,
@@ -101,6 +101,16 @@ export async function startClaimPasswordFlow(
   const isRefund = order.status === OrderStatus.Refundable;
   const baseSats = order.amountSats;
 
+  if (isRefund && order.escrowAddress) {
+    const pendingFunding = await checkEscrowFunding(
+      order.escrowAddress,
+      getSellerDepositSats(order.amountSats),
+    );
+    if (pendingFunding && pendingFunding.pendingUtxos > 0) {
+      return ctx.reply(dict.claimUnconfirmed);
+    }
+  }
+
   if (order.escrowAddress) {
     const spentTxid = await findSpendingTxid(order.escrowAddress);
     if (spentTxid) {
@@ -118,9 +128,10 @@ export async function startClaimPasswordFlow(
 
   // Se consulta una sola vez y se reutiliza en el preview y en el monto final.
   const funding = order.escrowAddress
-    ? await checkEscrowFunding(order.escrowAddress)
+    ? await checkEscrowFunding(order.escrowAddress, getSellerDepositSats(order.amountSats))
     : null;
   const totalFundedSats = funding?.totalFundedSats ?? baseSats;
+  const refundableSats = funding?.totalUtxoSats ?? totalFundedSats;
 
   let outputCount = 1;
   if (!isRefund) {
@@ -130,13 +141,14 @@ export async function startClaimPasswordFlow(
   }
 
   let { satsAmount: minerFeeSats, feeRate } = await getLiveMinerFee({
-    escrowAddress: order.escrowAddress!,
+    escrowAddress: isRefund ? order.escrowAddress! : null,
     outputCount,
+    ...(isRefund ? {} : { customUtxosCount: funding?.utxoCount || 1 }),
     customFeeRate: ctx.user.customFee,
   });
 
   const finalAmount = isRefund
-    ? totalFundedSats - minerFeeSats
+    ? refundableSats - minerFeeSats
     : getBuyerNetSats(baseSats, minerFeeSats);
 
   await ctx.reply(

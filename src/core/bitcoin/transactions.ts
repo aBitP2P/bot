@@ -7,9 +7,9 @@ import {
   getBotFeeAddress,
 } from "./fees.js";
 import type { OrderRecord } from "../../types.js";
-import { getBuyerNetSats, getPartyFeeSats } from "../../config/fees.js";
+import { getBuyerNetSats, getPartyFeeSats, getSellerDepositSats } from "../../config/fees.js";
 import { getParties } from "../../utils/order.js";
-import { REQUIRED_CONFIRMATIONS } from "../../shared/constants.js";
+import { MAX_ESCROW_UTXOS, OrderStatus, REQUIRED_CONFIRMATIONS } from "../../shared/constants.js";
 import * as ecc from "tiny-secp256k1"
 import BIP32Factory from "bip32";
 import { getUser } from "../../db/users.js";
@@ -20,6 +20,58 @@ import { orders } from "../../db/schema.js";
 export const DUST_LIMIT = 546;
 const bip32 = BIP32Factory(ecc);
 
+type MempoolUtxo = {
+  txid: string;
+  vout: number;
+  status: {
+    confirmed: boolean;
+    block_height?: number;
+    block_hash?: string;
+    block_time?: number;
+  };
+  value: number;
+};
+
+export async function getEscrowUtxos(utxos: MempoolUtxo[], minimumSats: number, currentHeight?: number) {
+  const height = currentHeight ?? (await getBlockHeight());
+  if (!height) throw new Error("No se pudo obtener la altura actual del último bloque.")
+
+  const sorted = [...utxos].sort((a, b) => b.value - a.value);
+  const valid: MempoolUtxo[] = [];
+  const pending: MempoolUtxo[] = [];
+  let accumulatedSats = 0;
+
+  for (const utxo of sorted) {
+    const confs = utxo.status?.confirmed && utxo.status.block_height
+      ? height - utxo.status.block_height + 1
+      : 0;
+
+    if (confs < REQUIRED_CONFIRMATIONS) {
+      pending.push(utxo);
+      continue;
+    }
+
+    if (valid.length >= MAX_ESCROW_UTXOS || accumulatedSats >= minimumSats) {
+      continue;
+    }
+
+    valid.push(utxo);
+    accumulatedSats += utxo.value;
+  }
+
+  const detected: MempoolUtxo[] = [];
+  let detectedSats = 0;
+  for (const utxo of sorted) {
+    if (detected.length >= MAX_ESCROW_UTXOS || detectedSats >= minimumSats) {
+      break;
+    }
+    detected.push(utxo);
+    detectedSats += utxo.value;
+  }
+
+  return { valid, pending, detected, detectedSats };
+}
+
 async function buildBasePsbt(order: OrderRecord) {
   if (order.escrowIndex === null || order.escrowIndex === undefined) {
     throw new Error("La orden no tiene un índice de derivación de escrow asignado.");
@@ -28,7 +80,7 @@ async function buildBasePsbt(order: OrderRecord) {
   const escrowBotKeypair = deriveBotEscrowKeypair(order.escrowIndex);
 
   const utxosRes = await fetchMempool(`address/${order.escrowAddress}/utxo`);
-  const utxos = await utxosRes.json();
+  const utxos = (await utxosRes.json()) as MempoolUtxo[];
   if (!utxos || utxos.length === 0)
     throw new Error("No hay fondos en el Escrow.");
 
@@ -91,8 +143,13 @@ async function buildBasePsbt(order: OrderRecord) {
     network,
   });
 
+  const minimumSats = getSellerDepositSats(order.amountSats);
+  const selectedUtxos = order.status === OrderStatus.Releasable
+    ? (await getEscrowUtxos(utxos, minimumSats)).valid
+    : utxos;
+
   let totalInput = 0;
-  for (const utxo of utxos) {
+  for (const utxo of selectedUtxos) {
     psbt.addInput({
       hash: utxo.txid,
       index: utxo.vout,
@@ -103,48 +160,69 @@ async function buildBasePsbt(order: OrderRecord) {
     totalInput += utxo.value;
   }
 
+  if (order.status === OrderStatus.Releasable && totalInput < minimumSats) {
+    throw new Error("No existen fondos suficientes en el escrow para cubrir el PSBT base.");
+  }
+
   return {
     psbt,
     totalInput,
     escrowBotKeypair,
-    utxosCount: utxos.length,
+    utxosCount: selectedUtxos.length,
   };
 }
+
+async function getBlockHeight() {
+  const tipRes = await fetchMempool("blocks/tip/height", {
+    cache: "no-store",
+  });
+  if (!tipRes.ok) return null;
+  return parseInt(await tipRes.text(), 10);
+}
+
 export async function checkEscrowFunding(
   address: string,
+  minimumSats: number,
   currentHeight?: number,
-  requiredConf: number = REQUIRED_CONFIRMATIONS,
-): Promise<{ totalFundedSats: number, confirmed: boolean, utxoCount: number } | null> {
+): Promise<{ totalFundedSats: number, confirmed: boolean, utxoCount: number, pendingUtxos: number, detectedSats: number, totalUtxoCount: number, totalUtxoSats: number } | null> {
   try {
-    let height = currentHeight;
-    if (height === undefined) {
-      const tipRes = await fetchMempool("blocks/tip/height", {
-        cache: "no-store",
-      });
-      if (!tipRes.ok) return null;
-      height = parseInt(await tipRes.text(), 10);
-    }
+    let height = currentHeight || null;
+    if (!height) height = await getBlockHeight();
+    if (!height) return null;
 
     const res = await fetchMempool(`address/${address}/utxo`, {
       cache: "no-store",
     });
     if (!res.ok) return null;
-    const utxos = await res.json();
+    const utxos = (await res.json()) as MempoolUtxo[];
 
-    if (utxos.length === 0) return { totalFundedSats: 0, confirmed: false, utxoCount: 0 };
+    if (utxos.length === 0) {
+      return { totalFundedSats: 0, confirmed: false, utxoCount: 0, pendingUtxos: 0, detectedSats: 0, totalUtxoCount: 0, totalUtxoSats: 0 };
+    }
 
-    const totalFundedSats = utxos.reduce(
-      (acc: number, utxo: any) => acc + utxo.value,
+    const { valid, pending, detectedSats } = await getEscrowUtxos(
+      utxos,
+      minimumSats,
+      height,
+    );
+    const totalFundedSats = valid.reduce(
+      (acc, utxo) => acc + utxo.value,
+      0,
+    );
+    const totalUtxoSats = utxos.reduce(
+      (acc, utxo) => acc + utxo.value,
       0,
     );
 
-    const confirmed = utxos.every((utxo: any) => {
-      if (!utxo.status || !utxo.status.confirmed) return false;
-      const confs = height - utxo.status.block_height + 1;
-      return confs >= requiredConf;
-    });
-
-    return { totalFundedSats, confirmed, utxoCount: utxos.length };
+    return {
+      totalFundedSats,
+      confirmed: totalFundedSats >= minimumSats,
+      utxoCount: valid.length,
+      pendingUtxos: pending.length,
+      detectedSats,
+      totalUtxoCount: utxos.length,
+      totalUtxoSats,
+    };
   } catch (error) {
     return null;
   }

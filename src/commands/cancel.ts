@@ -82,29 +82,28 @@ export async function handleOrderCancelFromCommand(
         return ctx.reply(dict.cancelAddressWait);
       }
       if (order.escrowAddress) {
-        const funding = await checkEscrowFunding(order.escrowAddress);
+        const funding = await checkEscrowFunding(order.escrowAddress, getSellerDepositSats(order.amountSats));
         if (!funding) return ctx.reply(dict.failedToFetchEscrow);
+
+        if (funding.pendingUtxos > 0) return ctx.reply(dict.cancelUnconfirmed);
+
         if (funding.totalFundedSats > 0) {
-          const expectedSats = getSellerDepositSats(order.amountSats);
+          if (funding.confirmed) return ctx.reply(dict.cancelUnconfirmed);
 
-          if (funding.totalFundedSats < expectedSats) {
-            if (!funding.confirmed) return ctx.reply(dict.cancelUnconfirmed);
-            const didCancel = await tryTransitionOrderStatus(
-              orderId,
-              [OrderStatus.WaitingEscrow],
-              OrderStatus.Refundable,
+          // Depósito confirmado pero insuficiente: se puede reembolsar.
+          const didCancel = await tryTransitionOrderStatus(
+            orderId,
+            [OrderStatus.WaitingEscrow],
+            OrderStatus.Refundable,
+          );
+          if (!didCancel) return ctx.reply(dict.cancelNotAllowed);
+
+          if (counterpartyId) {
+            await notifyUser(ctx, counterpartyId, (d) =>
+              d.counterpartyCanceledDeleted(order.id),
             );
-            if (!didCancel) return ctx.reply(dict.cancelNotAllowed);
-
-            if (counterpartyId) {
-              await notifyUser(ctx, counterpartyId, (d) =>
-                d.counterpartyCanceledDeleted(order.id),
-              );
-            }
-            return ctx.reply(dict.partialDepositCancelled);
-          } else {
-            return ctx.reply(dict.cancelUnconfirmed);
           }
+          return ctx.reply(dict.partialDepositCancelled);
         }
       }
 

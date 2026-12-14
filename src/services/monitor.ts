@@ -22,15 +22,14 @@ import { OrderStatus } from "../shared/constants.js";
 import { getSellerDepositSats } from "../config/fees.js";
 import { removeOrderFromChannel } from "../services/orderPublisher.js";
 import { watchHoldInvoice } from "../core/lightning/listeners.js";
-import { SettlementMethodType } from "../shared/constants.js";
+import { SettlementMethodType, MAX_ESCROW_UTXOS } from "../shared/constants.js";
 import { cancelHoldInvoiceForOrder } from "../core/lightning/settlement.js";
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
-const ONE_HOUR_MS = 60 * 60 * 1000;
+const THIRTY_MINUTES_MS = 30 * 60 * 1000;
 const POLL_INTERVAL_MS = 20_000;
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
-const MAX_ESCROW_UTXOS = 2;
 
 function readPositiveIntEnv(name: string, fallback: number): number {
   const value = Number(process.env[name]);
@@ -42,8 +41,7 @@ const CANCELLED_ORDER_RETENTION_DAYS = readPositiveIntEnv(
   14,
 );
 const DISAPPEARANCE_CONFIRMATION_POLLS = 3;
-const notifiedPartial = new Set<string>();
-const notifiedTooManyUtxos = new Set<string>();
+const notifiedPartial = new Map<string, number>();
 const zeroFundingStreak = new Map<string, number>();
 
 function recordZeroFunding(orderId: string): number {
@@ -283,54 +281,112 @@ export function startEscrowMonitor(bot: Bot) {
 async function checkPendingEscrow(bot: Bot, order: OrderRecord) {
   if (!order.escrowAddress) return;
 
+  const expectedSats = getSellerDepositSats(order.amountSats);
   // Se consulta la altura en cada sondeo (en lugar de reutilizar la del inicio
   // del ciclo) para no compararla con datos de un bloque recién minado.
-  const fundingInfo = await checkEscrowFunding(order.escrowAddress);
+  const fundingInfo = await checkEscrowFunding(
+    order.escrowAddress,
+    expectedSats,
+  );
   if (!fundingInfo) return;
 
-  if (fundingInfo.totalFundedSats > 0) {
-    resetZeroFunding(order.id);
-  }
-
-  const expectedSats = getSellerDepositSats(order.amountSats);
   const { buyerId, sellerId } = getParties(order);
   const seller = (await getUser(sellerId!))!;
   const buyer = (await getUser(buyerId!))!;
 
-  if (fundingInfo.utxoCount > MAX_ESCROW_UTXOS) {
-    await handleTooManyFundingUtxos(
-      bot,
-      order,
-      fundingInfo,
-      seller,
-      buyer,
+  const detectedSats = fundingInfo.detectedSats;
+  const detectedUtxoCount = fundingInfo.totalUtxoCount;
+
+  if (detectedSats > 0) resetZeroFunding(order.id);
+
+  if (order.status === OrderStatus.Unconfirmed) {
+    if (fundingInfo.confirmed) {
+      await activateEscrow(
+        bot,
+        order,
+        sellerId!,
+        seller,
+        buyer,
+        fundingInfo.totalFundedSats,
+        expectedSats,
+      );
+      return;
+    }
+
+    if (fundingInfo.totalUtxoSats === 0) {
+      const zeroPolls = recordZeroFunding(order.id);
+
+      if (zeroPolls < DISAPPEARANCE_CONFIRMATION_POLLS) {
+        console.warn(
+          `[monitor] Saldo 0 transitorio en ${order.id} (${zeroPolls}/${DISAPPEARANCE_CONFIRMATION_POLLS}); se reintenta antes de cancelar.`,
+        );
+        return;
+      }
+
+      const didCancel = await tryTransitionOrderStatus(
+        order.id,
+        [OrderStatus.Unconfirmed],
+        OrderStatus.Cancelled,
+      );
+      if (didCancel) {
+        resetZeroFunding(order.id);
+        notifiedPartial.delete(order.id);
+        await notifyUser(
+          bot,
+          seller,
+          (d) => d.orderCancelledTransactionDisappeared,
+        );
+        await notifyUser(
+          bot,
+          buyer,
+          (d) => d.orderCancelledSellerDepositReverted,
+        );
+      }
+      return;
+    }
+
+    // Mientras el depósito detectado siga cubriendo, solo se esperan las
+    // confirmaciones. Los UTXOs que lleguen después no alteran el estado.
+    if (detectedSats >= expectedSats) return;
+
+    notifiedPartial.delete(order.id);
+    const didTransition = await tryTransitionOrderStatus(
+      order.id,
+      [OrderStatus.Unconfirmed],
+      OrderStatus.Refundable,
     );
+    if (didTransition) {
+      await notifyUser(bot, seller, (d) => d.tamperingDetected);
+      await notifyUser(bot, buyer, (d) => d.orderCancelledDepositAltered);
+    }
     return;
   }
 
-  notifiedTooManyUtxos.delete(order.id);
+  if (order.status !== OrderStatus.WaitingEscrow) return;
 
-  if (fundingInfo.totalFundedSats < expectedSats) {
-    await handleUnderfunded(
+  // Si los fondos ya tienen las confirmaciones requeridas, se activa sin
+  // pasar por UNCONFIRMED.
+  if (fundingInfo.confirmed) {
+    await activateEscrow(
       bot,
       order,
-      fundingInfo,
+      sellerId!,
+      seller,
+      buyer,
+      fundingInfo.totalFundedSats,
       expectedSats,
-      seller,
-      buyer,
     );
     return;
   }
 
-  notifiedPartial.delete(order.id);
-
-  if (order.status === OrderStatus.WaitingEscrow && !fundingInfo.confirmed) {
+  if (detectedSats >= expectedSats) {
     const didMarkUnconfirmed = await tryTransitionOrderStatus(
       order.id,
       [OrderStatus.WaitingEscrow],
       OrderStatus.Unconfirmed,
     );
     if (didMarkUnconfirmed) {
+      notifiedPartial.delete(order.id);
       await notifyUser(bot, seller, (d) =>
         d.escrowUnconfirmed(order.escrowAddress!),
       );
@@ -338,26 +394,69 @@ async function checkPendingEscrow(bot: Bot, order: OrderRecord) {
         d.escrowUnconfirmed(order.escrowAddress!),
       );
     }
+    return;
   }
 
-  if (fundingInfo.confirmed && order.status !== OrderStatus.Active) {
+  if (detectedUtxoCount >= MAX_ESCROW_UTXOS) {
+    notifiedPartial.delete(order.id);
     const didTransition = await tryTransitionOrderStatus(
       order.id,
-      [OrderStatus.WaitingEscrow, OrderStatus.Unconfirmed],
-      OrderStatus.Active,
+      [OrderStatus.WaitingEscrow],
+      OrderStatus.Refundable,
     );
-    if (!didTransition) return;
+    if (didTransition) {
+      await notifyUser(bot, seller, (d) =>
+        d.escrowFundingFailed(
+          detectedUtxoCount,
+          detectedSats,
+          expectedSats,
+          order.id,
+        ),
+      );
+      await notifyUser(bot, buyer, (d) => d.orderCancelledSellerFunding);
+    }
+    return;
+  }
 
-    await notifyConfirmedEscrowFunding({ bot, seller, buyer, order });
-    await alertOverfunding(
-      bot,
-      order.id,
-      sellerId,
-      seller,
-      fundingInfo.totalFundedSats,
-      expectedSats,
+  const lastNotifiedSats = notifiedPartial.get(order.id) ?? 0;
+  if (detectedSats > lastNotifiedSats) {
+    notifiedPartial.set(order.id, detectedSats);
+    await notifyUser(bot, seller, (d) =>
+      d.incompleteFunding(
+        detectedSats,
+        expectedSats,
+        expectedSats - detectedSats,
+      ),
     );
   }
+}
+
+async function activateEscrow(
+  bot: Bot,
+  order: OrderRecord,
+  sellerId: number,
+  seller: UserRecord,
+  buyer: UserRecord,
+  totalFundedSats: number,
+  expectedSats: number,
+) {
+  notifiedPartial.delete(order.id);
+  const didTransition = await tryTransitionOrderStatus(
+    order.id,
+    [OrderStatus.WaitingEscrow, OrderStatus.Unconfirmed],
+    OrderStatus.Active,
+  );
+  if (!didTransition) return;
+
+  await notifyConfirmedEscrowFunding({ bot, seller, buyer, order });
+  await alertOverfunding(
+    bot,
+    order.id,
+    sellerId,
+    seller,
+    totalFundedSats,
+    expectedSats,
+  );
 }
 
 export async function notifyConfirmedEscrowFunding({
@@ -379,126 +478,6 @@ export async function notifyConfirmedEscrowFunding({
   await notifyUser(bot, buyer, (d) =>
     d.escrowConfirmedBuyer(sellerContact, order.id),
   );
-}
-
-async function handleTooManyFundingUtxos(
-  bot: Bot,
-  order: OrderRecord,
-  fundingInfo: { utxoCount: number; confirmed: boolean },
-  seller: UserRecord | undefined,
-  buyer: UserRecord | undefined,
-) {
-  if (!fundingInfo.confirmed) {
-    if (!notifiedTooManyUtxos.has(order.id)) {
-      notifiedTooManyUtxos.add(order.id);
-      await notifyUser(bot, seller, (d) =>
-        d.escrowTooManyUtxos(fundingInfo.utxoCount, order.id),
-      );
-    }
-    return;
-  }
-
-  const didTransition = await tryTransitionOrderStatus(
-    order.id,
-    [OrderStatus.WaitingEscrow, OrderStatus.Unconfirmed],
-    OrderStatus.Refundable,
-  );
-  if (!didTransition) return;
-
-  notifiedTooManyUtxos.delete(order.id);
-  await notifyUser(bot, seller, (d) =>
-    d.escrowTooManyUtxos(fundingInfo.utxoCount, order.id),
-  );
-  await notifyUser(bot, buyer, (d) => d.orderCancelledSellerFunding);
-}
-
-async function handleUnderfunded(
-  bot: Bot,
-  order: OrderRecord,
-  fundingInfo: {
-    totalFundedSats: number;
-    utxoCount: number;
-    confirmed: boolean;
-  },
-  expectedSats: number,
-  seller: UserRecord | undefined,
-  buyer: UserRecord | undefined,
-) {
-  if (order.status === OrderStatus.Unconfirmed) {
-    if (fundingInfo.totalFundedSats === 0) {
-      const zeroPolls = recordZeroFunding(order.id);
-
-      if (zeroPolls < DISAPPEARANCE_CONFIRMATION_POLLS) {
-        console.warn(
-          `[monitor] Saldo 0 transitorio en ${order.id} (${zeroPolls}/${DISAPPEARANCE_CONFIRMATION_POLLS}); se reintenta antes de cancelar.`,
-        );
-        return;
-      }
-
-      const didCancel = await tryTransitionOrderStatus(
-        order.id,
-        [OrderStatus.Unconfirmed],
-        OrderStatus.Cancelled,
-      );
-      if (didCancel) {
-        resetZeroFunding(order.id);
-        await notifyUser(
-          bot,
-          seller,
-          (d) => d.orderCancelledTransactionDisappeared,
-        );
-        await notifyUser(
-          bot,
-          buyer,
-          (d) => d.orderCancelledSellerDepositReverted,
-        );
-      }
-    } else if (fundingInfo.confirmed) {
-      const didTransition = await tryTransitionOrderStatus(
-        order.id,
-        [OrderStatus.Unconfirmed],
-        OrderStatus.Refundable,
-      );
-      if (didTransition) {
-        await notifyUser(bot, seller, (d) => d.tamperingDetected);
-        await notifyUser(bot, buyer, (d) => d.orderCancelledDepositAltered);
-      }
-    }
-    return;
-  }
-
-  if (fundingInfo.utxoCount >= MAX_ESCROW_UTXOS) {
-    // No se reembolsa hasta que todos los depósitos estén confirmados.
-    if (!fundingInfo.confirmed) return;
-
-    notifiedPartial.delete(order.id);
-    const didTransition = await tryTransitionOrderStatus(
-      order.id,
-      [OrderStatus.WaitingEscrow, OrderStatus.Unconfirmed],
-      OrderStatus.Refundable,
-    );
-    if (didTransition) {
-      await notifyUser(bot, seller, (d) =>
-        d.escrowFundingFailed(
-          fundingInfo.utxoCount,
-          fundingInfo.totalFundedSats,
-          expectedSats,
-          order.id,
-        ),
-      );
-      await notifyUser(bot, buyer, (d) => d.orderCancelledSellerFunding);
-    }
-  } else if (fundingInfo.utxoCount === 1 && !notifiedPartial.has(order.id)) {
-    notifiedPartial.add(order.id);
-    const remainingSats = expectedSats - fundingInfo.totalFundedSats;
-    await notifyUser(bot, seller, (d) =>
-      d.incompleteFunding(
-        fundingInfo.totalFundedSats,
-        expectedSats,
-        remainingSats,
-      ),
-    );
-  }
 }
 
 async function alertOverfunding(
@@ -558,7 +537,7 @@ export function startOrderTimeoutsMonitor(bot: Bot) {
       await cancelExpiredPending(bot, now - TWENTY_FOUR_HOURS_MS);
       await republishTakerTimeouts(bot, now - FIFTEEN_MINUTES_MS);
       await cancelMakerTimeouts(bot, now - FIFTEEN_MINUTES_MS);
-      await handleEscrowTimeouts(bot, now - ONE_HOUR_MS);
+      await handleEscrowTimeouts(bot, now - THIRTY_MINUTES_MS);
     } catch (err) {
       console.error("Error en monitor de timeouts:", err);
     }
@@ -650,14 +629,20 @@ async function handleEscrowTimeouts(bot: Bot, updatedBefore: number) {
     }
 
     if (!order.escrowAddress) continue;
-    const funding = await checkEscrowFunding(order.escrowAddress);
+    const funding = await checkEscrowFunding(order.escrowAddress, getSellerDepositSats(order.amountSats));
 
     // Si no se pudo consultar la red, se reintenta en el próximo ciclo.
     if (!funding) continue;
 
+    // Hay depósitos sin confirmar: no se cancela para no dejar fondos
+    // pendientes en una orden terminal.
+    if (funding.pendingUtxos > 0) {
+      resetZeroFunding(order.id);
+      continue;
+    }
+
     if (funding.totalFundedSats > 0) {
       resetZeroFunding(order.id);
-      if (!funding.confirmed) continue;
       const expectedSats = getSellerDepositSats(order.amountSats);
       if (funding.totalFundedSats >= expectedSats) continue;
 

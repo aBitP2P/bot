@@ -18,22 +18,22 @@ export async function handleRating(
     raterId: number;
   },
 ) {
+  if (ctx.callbackQuery) await ctx.answerCbQuery().catch(() => {});
+
   const order = await getOrder(orderId);
   if (!order)
-    return ctx.answerCbQuery(ctx.dict.orderNotFound, { show_alert: true });
+    return ctx.reply(ctx.dict.orderNotFound, { parse_mode: "Markdown" });
   if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
-    return ctx.answerCbQuery(ctx.dict.unauthorizedAccess, { show_alert: true });
+    return ctx.reply(ctx.dict.unauthorizedAccess, { parse_mode: "Markdown" });
   }
   if (![OrderStatus.Releasable, OrderStatus.Completed, OrderStatus.ExternallyCompleted].includes(order.status as any)) {
-    return ctx.answerCbQuery(ctx.dict.invalidOrderStatus);
+    return ctx.reply(ctx.dict.invalidOrderStatus, { parse_mode: "Markdown" });
   }
   const isCreator = order.creatorId === raterId;
   const isTaker = order.takerId === raterId;
 
   if (!isCreator && !isTaker)
-    return ctx.answerCbQuery(ctx.dict.unauthorizedAccess, {
-      show_alert: true,
-    });
+    return ctx.reply(ctx.dict.unauthorizedAccess, { parse_mode: "Markdown" });
 
   const rateeId = isCreator ? order.takerId : order.creatorId;
 
@@ -68,12 +68,9 @@ export async function handleRating(
         })
         .where(eq(users.telegramId, rateeId!));
     });
-
-    await ctx.editMessageText(ctx.dict.ratingDone(stars));
-    return ctx.answerCbQuery();
   } catch (error: any) {
-    return ctx.answerCbQuery(ctx.dict.orderAlreadyRated, {
-      show_alert: true,
-    });
+    return ctx.reply(ctx.dict.orderAlreadyRated, { parse_mode: "Markdown" });
   }
+
+  await ctx.editMessageText(ctx.dict.ratingDone(stars)).catch(() => {});
 }

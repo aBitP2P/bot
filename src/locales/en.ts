@@ -448,13 +448,6 @@ export default {
     `🎉 *The seller has released the funds!*\n\n` +
     `The escrow is ready to be claimed. Run the following command to start the withdrawal to your wallet:\n\n` +
     `\`/claim ${orderId}\``,
-  rangeOrderPartiallyCompleted: (
-    newOrderId: string,
-    newAmountFiat: string,
-    fiatCode: string,
-  ) =>
-    `ℹ️ Your range order has been partially completed. A new order (\`${newOrderId}\`) has been republished for the remaining balance: *${newAmountFiat} ${fiatCode}* in ${Strings.OrderChannelTag}.`,
-
   // --------------------------- Rating -----------------------------------
   rateCounterpartyMessage: "👉 Please rate your counterparty:",
   ratingDone: (stars: number) =>

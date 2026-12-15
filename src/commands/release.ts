@@ -62,6 +62,7 @@ export async function askReleaseConfirmation(
   orderId: string,
 ) {
   const userId = ctx.from.id;
+  if (ctx.callbackQuery) await ctx.answerCbQuery().catch(() => {});
 
   try {
     if (ctx.callbackQuery) await ctx.deleteMessage();
@@ -98,6 +99,7 @@ export async function doFundsRelease(
   ctx: CallbackContext | CommandContext,
   order: OrderRecord,
 ) {
+  if (ctx.callbackQuery) await ctx.answerCbQuery().catch(() => {});
   const { buyerId, sellerId } = getParties(order);
   if (!ctx.from || ctx.from.id !== sellerId) {
     return ctx.reply(ctx.dict.onlySeller);
@@ -155,6 +157,8 @@ export async function doFundsRelease(
     await notifyUser(ctx, buyerId!, (d) => d.releaseToBuyer(order.id));
   }
 
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+
   await ctx.reply(ctx.dict.rateCounterpartyMessage, {
     ...buildRatingKeyboard(order.id),
   });
@@ -203,14 +207,6 @@ export async function doFundsRelease(
             margin: order.margin,
           },
           creator,
-        );
-
-        await notifyUser(ctx, creator, (d) =>
-          d.rangeOrderPartiallyCompleted(
-            newOrderId,
-            formatFiatAmount(newAmountFiat),
-            order.fiatCode,
-          ),
         );
       }
     }

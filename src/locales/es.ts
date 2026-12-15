@@ -451,13 +451,6 @@ export default {
     `🎉 *¡El vendedor ha liberado los fondos!*\n\n` +
     `El escrow está listo para ser reclamado. Ejecuta el siguiente comando para iniciar el retiro a tu billetera:\n\n` +
     `\`/claim ${orderId}\``,
-  rangeOrderPartiallyCompleted: (
-    newOrderId: string,
-    newAmountFiat: string,
-    fiatCode: string,
-  ) =>
-    `ℹ️ Tu orden de rango ha sido completada parcialmente. Se ha republicado una nueva orden (\`${newOrderId}\`) por el saldo restante: *${newAmountFiat} ${fiatCode}* en ${Strings.OrderChannelTag}.`,
-
   // --------------------------- Rating -----------------------------------
   rateCounterpartyMessage: "👉 Por favor, califica a tu contraparte:",
   ratingDone: (stars: number) =>

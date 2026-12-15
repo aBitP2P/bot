@@ -12,6 +12,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "axios": "^1.22.0",
     "bip32": "^5.0.1",
     "bip39": "^3.1.2",
     "bitcoinjs-lib": "^7.0.1",
@@ -22,6 +23,7 @@
     "mysql2": "^3.24.4",
     "nostr-tools": "^2.26.1",
     "qrcode": "^1.5.4",
+    "request-filtering-agent": "^3.3.1",
     "telegraf": "^4.16.3",
     "tiny-secp256k1": "^2.2.4"
   },

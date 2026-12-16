@@ -54,8 +54,6 @@ export default {
     "❌ *Nome de usuário obrigatório*\n\nVocê precisa configurar um @username do Telegram para interagir com este bot. Acesse *Configurações > Nome de usuário*, configure-o e tente novamente.",
   mustStartBotFirst:
     "❌ *Inicie o bot primeiro*\n\nAbra um chat privado com o bot e pressione /start para que ele possa enviar mensagens. Depois tente novamente.",
-  setYourPersonalPassword:
-    "❌ Para aceitar ou criar ordens *On-chain*, primeiro você precisa definir sua senha com /setpass.\n\n_Ordens Lightning não exigem senha._",
   onChainRequiresPassword:
     "🔐 *Você precisa criar uma senha para usar ordens On-chain.*\n\nA criação da ordem foi cancelada. Defina sua senha com /setpass e tente criar a ordem novamente com /buy ou /sell.\n\n_Ordens Lightning não exigem senha._",
   onChainTakeRequiresPassword:

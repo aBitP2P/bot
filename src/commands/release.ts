@@ -14,7 +14,11 @@ import { publishOrderToChannel } from "../services/orderPublisher.js";
 import { db } from "../db/index.js";
 import { orders, users } from "../db/schema.js";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
-import { escapeMarkdown, formatFiatAmount } from "../utils/format.js";
+import {
+  escapeMarkdown,
+  formatFiatAmount,
+  parseFiatRange,
+} from "../utils/format.js";
 import { OrderStatus, SettlementMethodType } from "../shared/constants.js";
 import { Markup } from "telegraf";
 import { getParties } from "../utils/order.js";
@@ -170,9 +174,7 @@ export async function doFundsRelease(
   );
 
   if (order.amountFiat.includes("-") && order.fiatAmountLocked) {
-    const [minStr, maxStr] = order.amountFiat.split("-");
-    const min = parseFloat(minStr!);
-    const max = parseFloat(maxStr!);
+    const [min, max] = parseFiatRange(order.amountFiat);
     const locked = order.fiatAmountLocked;
     const remainingMax = Number((max - locked).toFixed(2));
 
@@ -223,4 +225,3 @@ export async function doFundsRelease(
     }
   }
 }
-

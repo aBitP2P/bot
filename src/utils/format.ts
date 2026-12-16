@@ -31,3 +31,9 @@ export const formatFiatAmount = (value: string | number): string => {
 
   return format(input);
 };
+
+export function parseFiatRange(rangeAmount: string): [number, number] {
+  const [minAmount, maxAmount] = rangeAmount.split("-");
+  const min = parseFloat(minAmount!);
+  return [min, maxAmount ? parseFloat(maxAmount) : min];
+}

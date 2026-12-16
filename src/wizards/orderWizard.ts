@@ -16,7 +16,7 @@ import { generateOrderId } from "../utils/crypto.js";
 import { safeDeleteMsg, safeRemoveMarkup } from "../utils/telegram.js";
 import { resetSession } from "../utils/session.js";
 import { publishOrderToChannel as publishOrderToChannelService } from "../services/orderPublisher.js";
-import { formatFiatAmount, escapeMarkdown } from "../utils/format.js";
+import { formatFiatAmount, escapeMarkdown, parseFiatRange } from "../utils/format.js";
 import { isValidMarginPercent, parseCustomMargin } from "../utils/margin.js";
 import { Markup } from "telegraf";
 import { SettlementMethodType, getSettlementMethodLabel } from "../shared/constants.js";
@@ -103,9 +103,7 @@ async function applyMargin(ctx: BotContext, margin: number, lang: Language) {
   if (!amount || !fiat) return;
 
   try {
-    const [minAmount, maxAmount] = amount.split("-");
-    const min = parseFloat(minAmount!);
-    const max = maxAmount ? parseFloat(maxAmount) : min;
+    const [min, max] = parseFiatRange(amount)
     const { satsAmount, appliedRate } = await getRateInfoFor(min, fiat, margin);
 
     const minSats = getMinSats(ctx.session.draft.settlementMethod);

@@ -18,10 +18,15 @@ import { initializeEscrow } from "../handlers/escrowHandler.js";
 import { validateLightningPayout } from "../core/lightning/invoices.js";
 import { autoSettleLightningOrder } from "../core/lightning/settlement.js";
 import { getBuyerNetSats } from "../config/fees.js";
-import { claimPasswordStep, setPassStep, claimRefundAddressStep } from "../steps/index.js";
+import {
+  claimPasswordStep,
+  setPassStep,
+  claimRefundAddressStep,
+} from "../steps/index.js";
 import { OrderStatus, SettlementMethodType } from "../shared/constants.js";
 import { getParties } from "../utils/order.js";
 import { isPayoutDestinationLocked } from "../commands/setaddress.js";
+import { parseFiatRange } from "../utils/format.js";
 
 export function registerTextHandler(bot: Telegraf<BotContext>) {
   bot.on(message("text"), async (ctx, next) => {
@@ -57,9 +62,7 @@ export function registerTextHandler(bot: Telegraf<BotContext>) {
         return next();
       }
 
-      const [minStr, maxStr] = order.amountFiat.split("-");
-      const min = parseFloat(minStr!);
-      const max = parseFloat(maxStr!);
+      const [min, max] = parseFiatRange(order.amountFiat);
       const normalizedText = text.trim().replaceAll(",", ".");
       const inputAmount = Number(normalizedText);
 
@@ -76,7 +79,11 @@ export function registerTextHandler(bot: Telegraf<BotContext>) {
         });
       }
 
-      const didLock = await setFiatAmountLocked(order.id, ctx.from.id, inputAmount);
+      const didLock = await setFiatAmountLocked(
+        order.id,
+        ctx.from.id,
+        inputAmount,
+      );
       ctx.session.awaitingAmountForOrder = undefined;
       if (!didLock) return ctx.reply(dict.invalidOrderStatus);
 
@@ -96,7 +103,8 @@ export function registerTextHandler(bot: Telegraf<BotContext>) {
         !order ||
         (order.status !== OrderStatus.WaitingTakerConfirmation &&
           order.status !== OrderStatus.WaitingMakerConfirmation &&
-          order.status !== OrderStatus.Releasable) || getParties(order).buyerId !== ctx.from.id
+          order.status !== OrderStatus.Releasable) ||
+        getParties(order).buyerId !== ctx.from.id
       ) {
         ctx.session.awaitingAddressForOrder = undefined;
         return next();
@@ -105,7 +113,8 @@ export function registerTextHandler(bot: Telegraf<BotContext>) {
       const isLightning =
         order.settlementMethod === SettlementMethodType.Lightning;
 
-      if (await isPayoutDestinationLocked(order)) return ctx.reply(ctx.dict.payoutInProgressCannotChange);
+      if (await isPayoutDestinationLocked(order))
+        return ctx.reply(ctx.dict.payoutInProgressCannotChange);
       if (isLightning) {
         const expectedSats = getBuyerNetSats(order.amountSats);
         const validation = await validateLightningPayout(address, expectedSats);

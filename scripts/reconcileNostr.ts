@@ -6,6 +6,7 @@ import { getUser } from "../src/db/users.js";
 import {
   NIP69_ORDER_KIND,
   getNostrPublisherIdentity,
+  getRelays,
   isNostrPublishingEnabled,
   publishOrderStatus,
   toNip69Status,
@@ -35,13 +36,6 @@ const shouldPublish = process.argv.includes("--publish");
 function isEquivalentTerminal(a: string, b: string): boolean {
   const terminal = new Set(["canceled", "expired"]);
   return terminal.has(a) && terminal.has(b);
-}
-
-function getRelays(): string[] {
-  return (process.env.NOSTR_RELAYS ?? "")
-    .split(",")
-    .map((relay) => relay.trim())
-    .filter((relay) => /^wss?:\/\//i.test(relay));
 }
 
 function tag(event: { tags: string[][] }, name: string): string {

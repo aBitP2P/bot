@@ -245,7 +245,7 @@ function getPlatformTag(): string {
   return process.env.NOSTR_PLATFORM_TAG?.trim() || "abitp2p";
 }
 
-function getRelays(): string[] {
+export function getRelays(): string[] {
   return (process.env.NOSTR_RELAYS ?? "")
     .split(",")
     .map((relay) => relay.trim())

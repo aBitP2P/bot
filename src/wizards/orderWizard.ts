@@ -207,29 +207,6 @@ export async function handleWizardInput(ctx: BotContext): Promise<boolean> {
 
   await safeDeleteMsg(ctx);
 
-  const chatId = ctx.chat?.id;
-  const previewId = ctx.session.previewMessageId;
-
-  async function updatePreview(
-    newStep: WizardStep,
-    markup?: any,
-    errorMessage?: string,
-  ) {
-    if (chatId && previewId) {
-      try {
-        let d = { parse_mode: "Markdown" } as any;
-        if (markup) d = { ...d, ...markup };
-        await ctx.telegram.editMessageText(
-          chatId,
-          previewId,
-          undefined,
-          getWizardPreviewText(ctx.session.draft, newStep, lang, errorMessage),
-          d,
-        );
-      } catch (e) {}
-    }
-  }
-
   switch (step) {
     case "WAITING_FIAT":
       const CRYPTO_TICKERS = new Set([
@@ -247,7 +224,7 @@ export async function handleWizardInput(ctx: BotContext): Promise<boolean> {
       const f = text.trim().toUpperCase();
 
       if (!/^[A-Z]{3}$/.test(f) || CRYPTO_TICKERS.has(f)) {
-        await updatePreview("WAITING_FIAT", null, ctx.dict.invalidFiatCode);
+        await refreshWizardPreview(ctx, lang, "WAITING_FIAT", ctx.dict.invalidFiatCode);
         return true;
       }
 
@@ -258,24 +235,24 @@ export async function handleWizardInput(ctx: BotContext): Promise<boolean> {
           });
           const data = res.ok ? await res.json() : null;
           if (!data?.rate) {
-            await updatePreview("WAITING_FIAT", null, ctx.dict.invalidFiatCode);
+            await refreshWizardPreview(ctx, lang, "WAITING_FIAT", ctx.dict.invalidFiatCode);
             return true;
           }
           ratesCache.set(f, { rate: data.rate, timestamp: Date.now() });
         }
       } catch (error) {
-        await updatePreview("WAITING_FIAT", null, ctx.dict.couldNotApplyMargin);
+        await refreshWizardPreview(ctx, lang, "WAITING_FIAT", ctx.dict.couldNotApplyMargin);
         return true;
       }
 
       ctx.session.draft.fiat = f.toUpperCase();
       ctx.session.step = "WAITING_AMOUNT";
-      await updatePreview("WAITING_AMOUNT");
+      await refreshWizardPreview(ctx, lang, "WAITING_AMOUNT");
       return true;
 
     case "WAITING_AMOUNT":
       if (!text || !/^(\d+([.,]\d{1,2})?)(-(\d+([.,]\d{1,2})?))?$/.test(text)) {
-        await updatePreview("WAITING_AMOUNT", undefined, ctx.dict.promptAmount);
+        await refreshWizardPreview(ctx, lang, "WAITING_AMOUNT", ctx.dict.promptAmount);
         return true;
       }
 
@@ -289,9 +266,10 @@ export async function handleWizardInput(ctx: BotContext): Promise<boolean> {
         (amount) => !isFinite(amount) || amount > Number.MAX_SAFE_INTEGER,
       );
       if (isFiatBig) {
-        await updatePreview(
+        await refreshWizardPreview(
+          ctx,
+          lang,
           "WAITING_AMOUNT",
-          undefined,
           ctx.dict.fiatValueTooBig,
         );
         return true;
@@ -299,9 +277,10 @@ export async function handleWizardInput(ctx: BotContext): Promise<boolean> {
 
       const [min, max] = amounts as [number, number?];
       if (max !== undefined && min > max) {
-        await updatePreview(
+        await refreshWizardPreview(
+          ctx,
+          lang,
           "WAITING_AMOUNT",
-          undefined,
           ctx.dict.invalidAmountRangeOrder,
         );
         return true;
@@ -316,9 +295,10 @@ export async function handleWizardInput(ctx: BotContext): Promise<boolean> {
         const rateInfo = await getRateInfoFor(min, ctx.session.draft.fiat!, 0);
         appliedRate = rateInfo.appliedRate;
       } catch (e) {
-        await updatePreview(
+        await refreshWizardPreview(
+          ctx,
+          lang,
           "WAITING_AMOUNT",
-          undefined,
           ctx.dict.couldNotFetchPrice,
         );
         return true;
@@ -329,9 +309,10 @@ export async function handleWizardInput(ctx: BotContext): Promise<boolean> {
         ctx.session.draft.settlementMethod,
       );
       if (min < minFiatValue) {
-        await updatePreview(
+        await refreshWizardPreview(
+          ctx,
+          lang,
           "WAITING_AMOUNT",
-          undefined,
           ctx.dict.fiatValueBelowMinimun(ctx.session.draft.fiat!, minFiatValue),
         );
         return true;
@@ -347,9 +328,10 @@ export async function handleWizardInput(ctx: BotContext): Promise<boolean> {
           (maxAmount / appliedRate) * 100_000_000,
         );
         if (maxSatsAmount > LIGHTNING_MAX_SATS) {
-          await updatePreview(
+          await refreshWizardPreview(
+            ctx,
+            lang,
             "WAITING_AMOUNT",
-            undefined,
             ctx.dict.lightningAmountAboveMaximum(
               ctx.session.draft.fiat!,
               getMaxLightningFiatAmount(appliedRate),
@@ -363,8 +345,11 @@ export async function handleWizardInput(ctx: BotContext): Promise<boolean> {
       ctx.session.draft.amount = normalizedAmount;
       ctx.session.step = "WAITING_MARGIN";
 
-      await updatePreview(
+      await refreshWizardPreview(
+        ctx,
+        lang,
         "WAITING_MARGIN",
+        undefined,
         buildMarginKeyboard(ctx.dict.marketPrice),
       );
       return true;
@@ -372,10 +357,12 @@ export async function handleWizardInput(ctx: BotContext): Promise<boolean> {
     case "WAITING_MARGIN": {
       const margin = parseCustomMargin(text);
       if (margin === null) {
-        await updatePreview(
+        await refreshWizardPreview(
+          ctx,
+          lang,
           "WAITING_MARGIN",
-          buildMarginKeyboard(ctx.dict.marketPrice),
           ctx.dict.invalidMargin,
+          buildMarginKeyboard(ctx.dict.marketPrice),
         );
         return true;
       }
@@ -402,30 +389,6 @@ export async function handleWizardAction(ctx: BotContext) {
   const userId = ctx.from?.id;
   if (!userId) return;
   const lang = ctx.user.language as Language;
-  const updatePreview = async () => {
-    const chatId = ctx.chat?.id;
-    const previewId = ctx.session.previewMessageId;
-
-    if (chatId && previewId) {
-      try {
-        const currentText = getWizardPreviewText(
-          ctx.session.draft,
-          ctx.session.step,
-          lang,
-        );
-
-        await ctx.telegram.editMessageText(
-          chatId,
-          previewId,
-          undefined,
-          currentText,
-          {
-            parse_mode: "Markdown",
-          },
-        );
-      } catch (e) {}
-    }
-  }
   if (callbackQuery?.data?.startsWith("network_")) {
     if (ctx.session.step !== "SELECT_SETTLEMENT_METHOD") return;
     await ctx.answerCbQuery();
@@ -447,7 +410,7 @@ export async function handleWizardAction(ctx: BotContext) {
     }
 
     ctx.session.step = "WAITING_FIAT"
-    await updatePreview();
+    await refreshWizardPreview(ctx, lang, ctx.session.step);
     return;
   }
 

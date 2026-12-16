@@ -5,7 +5,6 @@ export type WizardStep =
   | "SET_PASS"
   | "CLAIM_PASSWORD"
   | "CLAIM_REFUND_ADDRESS"
-  | "CLAIM_REFUND_CONFIRM"
   | "SELECT_SETTLEMENT_METHOD"
   | "WAITING_FIAT"
   | "WAITING_AMOUNT"
@@ -19,5 +18,4 @@ export interface OrderDraft {
   amount?: string;
   margin?: number;
   paymentMethod?: string;
-  refundAddress?: string;
 }

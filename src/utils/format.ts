@@ -37,3 +37,7 @@ export function parseFiatRange(rangeAmount: string): [number, number] {
   const min = parseFloat(minAmount!);
   return [min, maxAmount ? parseFloat(maxAmount) : min];
 }
+
+export function parseCommandArgs(ctx: any): string[] {
+  return ctx.message.text.trim().split(/\s+/);
+}

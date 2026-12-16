@@ -3,7 +3,7 @@ import { db } from "../db/index.js";
 import { getOrder, tryTransitionOrderStatus } from "../db/orders.js";
 import { orders } from "../db/schema.js";
 import type { CallbackContext, CommandContext } from "../types.js";
-import { escapeMarkdown } from "../utils/format.js";
+import { escapeMarkdown, parseCommandArgs } from "../utils/format.js";
 import { buildOrderSelectKeyboard } from "../shared/keyboards.js";
 import { OrderStatus } from "../shared/constants.js";
 import { getParties } from "../utils/order.js";
@@ -13,7 +13,7 @@ export async function fiatsentCommand(ctx: CommandContext) {
   const userId = ctx.from.id;
   const dict = ctx.dict;
 
-  const args = ctx.message.text.trim().split(/\s+/);
+  const args = parseCommandArgs(ctx);
   if (args.length < 2) {
     const activeOrders = await db
       .select()

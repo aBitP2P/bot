@@ -17,6 +17,7 @@ import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
   escapeMarkdown,
   formatFiatAmount,
+  parseCommandArgs,
   parseFiatRange,
 } from "../utils/format.js";
 import { OrderStatus, SettlementMethodType } from "../shared/constants.js";
@@ -32,7 +33,7 @@ import {
 export async function releaseCommand(ctx: CommandContext) {
   const userId = ctx.from.id;
 
-  const args = ctx.message.text.trim().split(/\s+/);
+  const args = parseCommandArgs(ctx);
   if (args.length < 2) {
     const fiatSentOrders = await db
       .select()

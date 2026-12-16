@@ -7,12 +7,13 @@ import { safeDeleteMsg } from "../utils/telegram.js";
 import { getBuyerNetSats } from "../config/fees.js";
 import { findSpendingTxid } from "../core/bitcoin/transactions.js";
 import { getPaymentState } from "../core/lightning/settlement.js";
+import { parseCommandArgs } from "../utils/format.js";
 
 export async function setAddressCommand(ctx: CommandContext) {
   const userId = ctx.from.id;
   const dict = ctx.dict;
 
-  const args = ctx.message.text.trim().split(/\s+/);
+  const args = parseCommandArgs(ctx);
   if (args.length < 2) {
     const claimableOrders = (await getClaimableOrders(userId)).filter(
       (o) => o.status === OrderStatus.Releasable,

@@ -1,9 +1,10 @@
 import type { CommandContext } from "../types.js";
 import { takeDispute } from "../handlers/disputeHandler.js";
+import { parseCommandArgs } from "../utils/format.js";
 
 export async function takeDisputeCommand(ctx: CommandContext) {
   const dict = ctx.dict;
-  const args = ctx.message.text.trim().split(/\s+/);
+  const args = parseCommandArgs(ctx);
   if (args.length < 2)
     return ctx.reply(dict.commandUsage("/takedispute <ORDER_ID>"), {
       parse_mode: "Markdown",

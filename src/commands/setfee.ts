@@ -4,6 +4,7 @@ import { db } from "../db/index.js";
 import { users } from "../db/schema.js";
 import { eq } from "drizzle-orm";
 import { type BotContext, type CallbackContext, type CommandContext } from "../types.js";
+import { parseCommandArgs } from "../utils/format.js";
 
 async function applyCustomFee(ctx: BotContext, customFee: number | null) {
   await db
@@ -18,7 +19,7 @@ export async function setFeeCommand(ctx: CommandContext) {
   const defaultFeeKeyboard = Markup.inlineKeyboard([
     Markup.button.callback(ctx.dict.resetFeeButton, "setfee_default"),
   ]);
-  const args = ctx.message.text.trim().split(/\s+/);
+  const args = parseCommandArgs(ctx);
   if (args.length < 2) {
     return ctx.reply(
       ctx.dict.commandUsage("/setfee <sats/vbyte>", "/setfee 1"),

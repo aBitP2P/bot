@@ -11,12 +11,13 @@ import {
   refundOrderToSeller,
 } from "../core/lightning/settlement.js";
 import { Markup } from "telegraf";
+import { parseCommandArgs } from "../utils/format.js";
 
 export async function claimCommand(ctx: CommandContext) {
   const userId = ctx.from.id;
   const dict = ctx.dict;
 
-  const args = ctx.message.text.trim().split(/\s+/);
+  const args = parseCommandArgs(ctx);
   if (args.length < 2) {
     // Los cobros Lightning son automáticos y no se ofrecen en /claim.
     const claimableOrders = (await getClaimableOrders(userId)).filter(

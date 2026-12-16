@@ -24,17 +24,13 @@ import { removeOrderFromChannel } from "../services/orderPublisher.js";
 import { watchHoldInvoice } from "../core/lightning/listeners.js";
 import { SettlementMethodType, MAX_ESCROW_UTXOS } from "../shared/constants.js";
 import { cancelHoldInvoiceForOrder } from "../core/lightning/settlement.js";
+import { readPositiveIntEnv } from "../utils/env.js";
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 const THIRTY_MINUTES_MS = 30 * 60 * 1000;
 const POLL_INTERVAL_MS = 20_000;
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
-
-function readPositiveIntEnv(name: string, fallback: number): number {
-  const value = Number(process.env[name]);
-  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
-}
 
 const CANCELLED_ORDER_RETENTION_DAYS = readPositiveIntEnv(
   "CANCELLED_ORDER_RETENTION_DAYS",

@@ -8,6 +8,7 @@ import { encryptData } from "../../utils/crypto.js";
 import { isIP } from "node:net";
 import axios from "axios";
 import { useAgent } from "request-filtering-agent";
+import { readPositiveIntEnv } from "../../utils/env.js";
 
 /**
  * Por defecto, un hold invoice de LND hereda una expiración corta y un CLTV
@@ -21,11 +22,6 @@ import { useAgent } from "request-filtering-agent";
  */
 const DEFAULT_HOLD_INVOICE_EXPIRY_HOURS = 47;
 const DEFAULT_HOLD_INVOICE_CLTV_DELTA = 282; // ~47h con bloques de 10 min
-
-function readPositiveIntEnv(name: string, fallback: number): number {
-  const value = Number(process.env[name]);
-  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
-}
 
 export const createHodlInvoiceForOrder = async (
   orderQ: string | OrderRecord,

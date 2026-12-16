@@ -1,7 +1,4 @@
-function readPositiveIntEnv(name: string, fallback: number): number {
-  const value = Number(process.env[name]);
-  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
-}
+import { readPositiveIntEnv } from "../utils/env.js";
 
 /** Tiempo máximo para completar un pago Lightning (enrutado + envío). */
 export const LIGHTNING_PAYMENT_TIMEOUT_MS = readPositiveIntEnv(

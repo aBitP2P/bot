@@ -7,6 +7,7 @@ import {
   Strings,
 } from "../shared/constants.js";
 import type { OrderRecord, UserRecord } from "../types.js";
+import { readPositiveIntEnv } from "../utils/env.js";
 
 /** Kind definido por NIP-69 para eventos de órdenes P2P. */
 export const NIP69_ORDER_KIND = 38383;
@@ -46,11 +47,6 @@ const PENDING_EXPIRY_MS = 24 * 60 * 60 * 1000;
 
 const pool = new SimplePool();
 let warnedMissingConfig = false;
-
-function readPositiveIntEnv(name: string, fallback: number): number {
-  const value = Number(process.env[name]);
-  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
-}
 
 function getPublishTimeoutMs(): number {
   return readPositiveIntEnv("NOSTR_PUBLISH_TIMEOUT_MS", 4_000);
